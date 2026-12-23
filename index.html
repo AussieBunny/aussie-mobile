@@ -59,12 +59,13 @@ input,select,textarea{font:inherit;border:1px solid #cfd8d5;border-radius:10px;p
 .cmd{font-size:13px;padding:6px 0;border-top:1px solid var(--line)}
 .tag{font-size:12px;border-radius:6px;padding:1px 6px;background:#eef1f0;color:var(--mute)}
 .tag.done{background:#e4f4ea;color:var(--green)}.tag.failed{background:#fde8e6;color:var(--red)}.tag.new,.tag.running{background:#fdf3e1;color:var(--amber)}
+#ptr{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) + 52px);z-index:4;text-align:center;font-size:14px;color:var(--side);font-weight:600;transform:translateY(-60px);opacity:0;transition:opacity .15s}
 #login{max-width:420px;margin:40px auto}
 .hide{display:none!important}
 </style>
 </head>
 <body>
-<header><h1>澳邦國際</h1><small id="hstat"><span class="dot"></span>連線中…</small><button id="logoutBtn" class="hide" onclick="if(confirm('要登出嗎？'))logout()" style="margin-left:6px;border:1px solid rgba(255,255,255,.5);background:none;color:#fff;border-radius:8px;padding:5px 10px;font-size:13px">登出</button></header>
+<header><h1>澳邦國際</h1><small id="hstat"><span class="dot"></span>連線中…</small><button id="reloadBtn" class="hide" onclick="hardReload()" style="margin-left:6px;border:1px solid rgba(255,255,255,.5);background:none;color:#fff;border-radius:8px;padding:5px 9px;font-size:15px" aria-label="重新整理">⟳</button><button id="logoutBtn" class="hide" onclick="if(confirm('要登出嗎？'))logout()" style="margin-left:6px;border:1px solid rgba(255,255,255,.5);background:none;color:#fff;border-radius:8px;padding:5px 10px;font-size:13px">登出</button></header>
 
 <div id="login" class="card hide">
   <h2>登入手機版出貨工作台</h2>
@@ -95,6 +96,7 @@ input,select,textarea{font:inherit;border:1px solid #cfd8d5;border-radius:10px;p
 
 <div class="sheet" id="sheet" onclick="if(event.target===this)closeSheet()"><div id="sheetBody"></div></div>
 <div id="toast"></div>
+<div id="ptr">⬇ 往下拉重新整理</div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -139,7 +141,7 @@ async function boot() {
   start();
 }
 function start() {
-  $('login').classList.add('hide'); $('app').classList.remove('hide'); $('nav').classList.remove('hide'); $('logoutBtn').classList.remove('hide');
+  $('login').classList.add('hide'); $('app').classList.remove('hide'); $('nav').classList.remove('hide'); $('logoutBtn').classList.remove('hide'); $('reloadBtn').classList.remove('hide');
   refresh(); setInterval(() => { if (!document.hidden) refresh(); }, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 }
@@ -369,6 +371,32 @@ function wooTrack(id, num) {
   if (!confirm(`#${num} 加上新竹運單號碼 ${v}？\n\n會寫回網站、訂單改成「已完成」，並寄出貨通知和貨況查詢連結給客人。`)) return;
   send('woo_tracking', {id, number: v}, `#${num} 運單號碼 ${v}`);
 }
+
+/* ---------- 往下拉重新整理（加到主畫面後 iPhone 沒有內建的下拉重新整理） ---------- */
+function hardReload() {
+  const u = new URL(location.href); u.searchParams.set('r', Date.now());   // 帶時間避免拿到舊版網頁
+  location.replace(u.toString());
+}
+(function () {
+  let y0 = null, dy = 0; const ind = $('ptr'), TH = 80;
+  window.addEventListener('touchstart', e => {
+    if (window.scrollY <= 0 && !$('sheet').classList.contains('show') && e.touches.length === 1) { y0 = e.touches[0].clientY; dy = 0; }
+    else y0 = null;
+  }, {passive: true});
+  window.addEventListener('touchmove', e => {
+    if (y0 === null) return;
+    dy = e.touches[0].clientY - y0;
+    if (dy <= 0) { ind.style.opacity = 0; $('app').style.transform = ''; return; }
+    const d = Math.min(dy, 140);
+    ind.style.opacity = Math.min(1, d / TH);
+    ind.style.transform = `translateY(${d / 2 - 40}px)`; $('app').style.transform = `translateY(${d / 2}px)`;
+    ind.textContent = d >= TH ? '⟳ 放開重新整理' : '⬇ 往下拉重新整理';
+  }, {passive: true});
+  window.addEventListener('touchend', () => {
+    if (y0 !== null && dy >= TH) { ind.textContent = '⟳ 重新整理中…'; hardReload(); return; }
+    y0 = null; ind.style.opacity = 0; ind.style.transform = 'translateY(-60px)'; $('app').style.transition = 'transform .2s'; $('app').style.transform = ''; setTimeout(() => $('app').style.transition = '', 220);
+  });
+})();
 
 boot();
 </script>
