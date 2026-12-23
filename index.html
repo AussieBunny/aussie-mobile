@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="澳邦出貨">
+<meta name="theme-color" content="#0f4c45">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>澳邦國際・出貨工作台</title>
+<style>
+:root{--brand:#0f6b5f;--side:#0f4c45;--bg:#f3f5f4;--card:#fff;--line:#e3e8e6;--mute:#6b7a76;--red:#c8322a;--amber:#b7791f;--green:#1f8a4c;--ink:#1d2a27}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,"PingFang TC","Microsoft JhengHei",sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--side);color:#fff;padding:calc(env(safe-area-inset-top) + 10px) 16px 10px;display:flex;align-items:center;gap:10px}
+header h1{font-size:18px;margin:0;flex:1}
+header .dot{width:10px;height:10px;border-radius:50%;background:#999;display:inline-block;margin-right:6px}
+header small{opacity:.85;font-size:12px}
+main{padding:12px 12px calc(env(safe-area-inset-bottom) + 84px)}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:5;background:#fff;border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;background:none;padding:9px 0 8px;font-size:12px;color:var(--mute)}
+nav button b{display:block;font-size:21px;line-height:1.1}
+nav button.on{color:var(--brand);font-weight:700}
+.card{background:var(--card);border-radius:12px;padding:12px 14px;margin:0 0 12px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.card h2{font-size:15px;margin:0 0 8px;color:var(--side)}
+.row{display:flex;align-items:center;gap:8px}
+.grow{flex:1;min-width:0}
+.muted{color:var(--mute);font-size:13px}
+.big{font-size:26px;font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{flex:1;min-width:90px;background:#eef6f4;border-radius:10px;padding:8px 10px}
+.chip.red{background:#fde8e6;color:var(--red)}.chip.amber{background:#fdf3e1;color:var(--amber)}
+.chip span{font-size:12px;display:block;color:inherit;opacity:.85}
+.btn{white-space:nowrap;border:0;border-radius:10px;padding:12px 14px;font-size:16px;background:#e8eeec;color:var(--ink);font-weight:600}
+.btn.pri{background:var(--brand);color:#fff}.btn.red{background:var(--red);color:#fff}
+.btn.sm{padding:7px 10px;font-size:14px;border-radius:8px}
+.btn:disabled{opacity:.5}
+.full{width:100%}
+input,select,textarea{font:inherit;border:1px solid #cfd8d5;border-radius:10px;padding:11px 12px;width:100%;background:#fff}
+.seg{display:flex;background:#e6ecea;border-radius:10px;padding:3px;margin:0 0 10px}
+.seg button{flex:1;border:0;background:none;padding:8px 4px;border-radius:8px;font-size:14px;color:var(--mute)}
+.seg button.on{background:#fff;color:var(--ink);font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.list>div{padding:10px 0;border-top:1px solid var(--line)}
+.list>div:first-child{border-top:0}
+.code{display:inline-block;background:var(--ink);color:#fff;border-radius:6px;padding:1px 7px;font-size:13px;font-weight:700}
+.qty{font-size:22px;font-weight:700;min-width:54px;text-align:right}
+.low{color:var(--red)}.warn{color:var(--amber)}.ok{color:var(--green)}
+.log{font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-all;background:#101a18;color:#d7e4e0;border-radius:10px;padding:10px;max-height:55vh;overflow:auto}
+.log .w{color:#ffb3ad}
+.alert{border-left:4px solid var(--red);padding:6px 10px;background:#fff6f5;border-radius:6px;margin:6px 0}
+.sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.35);display:none;align-items:flex-end}
+.sheet.show{display:flex}
+.sheet>div{background:#fff;width:100%;border-radius:16px 16px 0 0;padding:16px 16px calc(env(safe-area-inset-bottom) + 16px);max-height:88vh;overflow:auto}
+#toast{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 80px);z-index:30;background:#1d2a27;color:#fff;border-radius:12px;padding:12px 14px;font-size:15px;display:none}
+.cmd{font-size:13px;padding:6px 0;border-top:1px solid var(--line)}
+.tag{font-size:12px;border-radius:6px;padding:1px 6px;background:#eef1f0;color:var(--mute)}
+.tag.done{background:#e4f4ea;color:var(--green)}.tag.failed{background:#fde8e6;color:var(--red)}.tag.new,.tag.running{background:#fdf3e1;color:var(--amber)}
+#login{max-width:420px;margin:40px auto}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<header><h1>澳邦國際</h1><small id="hstat"><span class="dot"></span>連線中…</small></header>
+
+<div id="login" class="card hide">
+  <h2>登入手機版出貨工作台</h2>
+  <div id="cfgbox" class="hide">
+    <p class="muted">第一次使用：填入雲端資料庫的連線資料（Supabase → Project Settings → API）。這是公開用的金鑰，<b>不是</b> Secret key。</p>
+    <p><input id="c_url" placeholder="雲端網址 https://xxxx.supabase.co" autocapitalize="off" autocorrect="off"></p>
+    <p><input id="c_key" placeholder="Publishable key（sb_publishable_… 或 anon key）" autocapitalize="off" autocorrect="off"></p>
+  </div>
+  <p><input id="l_email" type="email" placeholder="Email" autocomplete="username" autocapitalize="off"></p>
+  <p><input id="l_pw" type="password" placeholder="密碼" autocomplete="current-password"></p>
+  <button class="btn pri full" onclick="doLogin()">登入</button>
+  <p class="muted" style="margin-top:12px"><a href="#" onclick="showCfg();return false">更改雲端連線資料</a></p>
+</div>
+
+<main id="app" class="hide">
+  <section id="v-status"></section>
+  <section id="v-inv" class="hide"></section>
+  <section id="v-print" class="hide"></section>
+  <section id="v-woo" class="hide"></section>
+</main>
+
+<nav id="nav" class="hide">
+  <button data-v="status" class="on" onclick="go('status')"><b>📦</b>狀態</button>
+  <button data-v="inv" onclick="go('inv')"><b>🗃</b>庫存</button>
+  <button data-v="print" onclick="go('print')"><b>🖨</b>補印</button>
+  <button data-v="woo" onclick="go('woo')"><b>🛒</b>官網</button>
+</nav>
+
+<div class="sheet" id="sheet" onclick="if(event.target===this)closeSheet()"><div id="sheetBody"></div></div>
+<div id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const DEFAULT_URL = 'https://opyciezhicglzlbidbpw.supabase.co';
+const LS = {get: k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } },
+            set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }};
+let sb = null, VIEW = 'status', D = {ship: null, recent: null, items: [], moves: [], cmds: []};
+let LOGTAB = 'schedule', PTAB = 'shopee', INVQ = '';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+function toast(t, ms = 3200) { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = 'none', ms); }
+
+/* ---------- 連線／登入 ---------- */
+function client() {
+  const url = LS.get('ab_url') || DEFAULT_URL, key = LS.get('ab_key');
+  if (!url || !key) return null;
+  return window.supabase.createClient(url, key, {auth: {persistSession: true, autoRefreshToken: true}});
+}
+function showCfg() { $('cfgbox').classList.remove('hide'); $('c_url').value = LS.get('ab_url') || DEFAULT_URL; $('c_key').value = LS.get('ab_key'); }
+async function doLogin() {
+  if (!$('cfgbox').classList.contains('hide')) {
+    const u = $('c_url').value.trim().replace(/\/+$/, ''), k = $('c_key').value.trim();
+    if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(u)) return toast('雲端網址格式不對');
+    if (/^sb_secret_/.test(k) || k.length < 20) return toast('請填 Publishable key（不是 Secret key）');
+    LS.set('ab_url', u); LS.set('ab_key', k);
+  }
+  sb = client();
+  if (!sb) { showCfg(); return toast('請先填雲端連線資料'); }
+  const {error} = await sb.auth.signInWithPassword({email: $('l_email').value.trim(), password: $('l_pw').value});
+  if (error) return toast('登入失敗：' + (error.message === 'Invalid login credentials' ? 'Email 或密碼錯誤' : error.message));
+  $('l_pw').value = '';
+  start();
+}
+async function logout() { if (sb) await sb.auth.signOut(); location.reload(); }
+
+async function boot() {
+  sb = client();
+  if (!sb) { $('login').classList.remove('hide'); showCfg(); return; }
+  const {data} = await sb.auth.getSession();
+  if (!data.session) { $('login').classList.remove('hide'); return; }
+  start();
+}
+function start() {
+  $('login').classList.add('hide'); $('app').classList.remove('hide'); $('nav').classList.remove('hide');
+  refresh(); setInterval(() => { if (!document.hidden) refresh(); }, 30000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+}
+function go(v) {
+  VIEW = v;
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  ['status', 'inv', 'print', 'woo'].forEach(x => $('v-' + x).classList.toggle('hide', x !== v));
+  render(); window.scrollTo(0, 0);
+}
+
+/* ---------- 讀資料 ---------- */
+async function refresh() {
+  try {
+    const [kv, items, cmds] = await Promise.all([
+      sb.from('app_kv').select('k,v,updated').in('k', ['state:ship_status', 'mobile:recent']),
+      sb.from('inv_items').select('code,name,qty,safety,ordered,expiry,last_move').order('code'),
+      sb.from('mobile_cmds').select('id,created,cmd,args,status,result').order('id', {ascending: false}).limit(15)]);
+    for (const r of [kv, items, cmds]) if (r.error) throw r.error;
+    D.ship = (kv.data.find(r => r.k === 'state:ship_status') || {}).v || null;
+    D.recent = (kv.data.find(r => r.k === 'mobile:recent') || {}).v || null;
+    D.items = items.data.sort((a, b) => (+a.code || 1e9) - (+b.code || 1e9));
+    D.cmds = cmds.data || [];
+    if (!D.ship && !D.items.length) toast('讀不到資料：這個 Email 可能還沒加到 app_users 名單');
+    render();
+  } catch (e) {
+    if (String(e.message || e).includes('JWT')) return logout();
+    toast('讀取失敗：' + (e.message || e));
+  }
+}
+function ageMin() {
+  if (!D.ship || !D.ship.at) return null;
+  const t = new Date(D.ship.at.replace(' ', 'T') + '+08:00').getTime();
+  return Math.round((Date.now() - t) / 60000);
+}
+function render() {
+  const a = ageMin();
+  $('hstat').innerHTML = a === null ? '<span class="dot"></span>沒有出貨電腦資料'
+    : `<span class="dot" style="background:${a <= 5 ? '#3ddc84' : a <= 15 ? '#f6c344' : '#ff6b5f'}"></span>出貨電腦 ${a <= 1 ? '剛剛' : a + ' 分鐘前'}回報`;
+  ({status: rStatus, inv: rInv, print: rPrint, woo: rWoo})[VIEW]();
+}
+
+/* ---------- 送指令給出貨電腦 ---------- */
+const CMD_NAME = {run_now: '立即執行', reprint: '補印', inv: '庫存', woo_tracking: '官網運單號碼', woo_ship: '官網出貨', woo_invoice: '官網發票'};
+async function send(cmd, args, label) {
+  const {data, error} = await sb.from('mobile_cmds').insert({cmd, args}).select('id').single();
+  if (error) { toast('送出失敗：' + error.message); return; }
+  toast(`已送出「${label}」，等出貨電腦執行…`, 6000);
+  const id = data.id, t0 = Date.now();
+  const poll = async () => {
+    const {data: r} = await sb.from('mobile_cmds').select('status,result').eq('id', id).single();
+    if (r && (r.status === 'done' || r.status === 'failed')) {
+      toast((r.status === 'done' ? '✅ ' : '⚠ ') + (r.result || label), 7000); refresh(); return;
+    }
+    if (Date.now() - t0 > 120000) { toast('出貨電腦 2 分鐘內沒有回應（可能沒開機或網路斷了），指令會在它恢復後 30 分鐘內執行', 8000); refresh(); return; }
+    setTimeout(poll, 3000);
+  };
+  setTimeout(poll, 3000);
+}
+function cmdList() {
+  if (!D.cmds.length) return '';
+  const st = {new: '等待中', running: '執行中', done: '完成', failed: '失敗'};
+  return `<div class="card"><h2>手機送出的指令</h2>` + D.cmds.slice(0, 8).map(c => `<div class="cmd"><span class="tag ${c.status}">${st[c.status] || c.status}</span>
+    ${esc(CMD_NAME[c.cmd] || c.cmd)} <span class="muted">${esc(new Date(c.created).toLocaleString('zh-TW', {hour12: false, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'}))}</span>
+    ${c.result ? `<div class="muted">${esc(c.result)}</div>` : ''}</div>`).join('') + '</div>';
+}
+
+/* ---------- 狀態 ---------- */
+function rStatus() {
+  const s = D.ship;
+  if (!s) { $('v-status').innerHTML = '<div class="card">還沒有出貨電腦的狀態。</div>' + cmdList(); return; }
+  const cp = s.coupang || {}, sh = s.shopee || {}, w = s.wing || {}, pr = s.progress || {};
+  const r = D.recent || {};
+  const spPend = sh.pending ?? (r.shopee || []).filter(o => o.status === 'pending').length;
+  const alerts = (s.alerts || []).map(x => `<div class="alert"><b>${esc(x.title || '')}</b>${x.hint ? `<div class="muted">${esc(x.hint)}</div>` : ''}</div>`).join('');
+  const logs = (s.logs || {})[LOGTAB] || [];
+  $('v-status').innerHTML = `
+  <div class="card">
+    <div class="chips">
+      <div class="chip"><span>酷澎 待出貨</span><b class="big">${cp.open ?? '—'}</b></div>
+      <div class="chip"><span>酷澎 今天已印</span><b class="big">${cp.done_today ?? '—'}</b></div>
+      <div class="chip ${spPend ? 'amber' : ''}"><span>蝦皮 處理中</span><b class="big">${spPend}</b></div>
+      <div class="chip"><span>官網 處理中</span><b class="big">${(r.woo || []).length}</b></div>
+    </div>
+    <p class="muted" style="margin:10px 0 4px">⏰ ${esc(s.auto || '')}</p>
+    ${s.auto_last ? `<p class="muted" style="margin:0 0 4px">最近一次：${esc(String(s.auto_last).slice(0, 160))}</p>` : ''}
+    <p class="muted" style="margin:0">Wing：${w.on === false ? '未使用' : w.ok ? '正常' : '⚠ ' + esc(w.msg || '未登入')}　蝦皮：${esc(sh.login || '—')}${sh.last_run ? '（' + esc(sh.last_run) + ' ' + esc(sh.last_result || '') + '）' : ''}</p>
+    ${s.running || s.busy ? `<p style="margin:8px 0 0"><b class="warn">● 執行中</b> ${esc(pr.text || s.job || '')} ${pr.pct != null ? pr.pct + '%' : ''}</p>` : ''}
+    <button class="btn pri full" style="margin-top:12px" onclick="runNow()">▶ 讓台灣出貨電腦立即執行（酷澎＋蝦皮）</button>
+  </div>
+  ${alerts ? `<div class="card"><h2>⚠ 需要注意</h2>${alerts}</div>` : ''}
+  ${cmdList()}
+  <div class="card"><h2>紀錄</h2>
+    <div class="seg">${[['schedule', '排程'], ['shopee', '蝦皮'], ['coupang', '酷澎'], ['workbench', '工作台']].map(([k, t]) =>
+      `<button class="${LOGTAB === k ? 'on' : ''}" onclick="LOGTAB='${k}';rStatus()">${t}</button>`).join('')}</div>
+    <div class="log" id="logbox">${logs.slice(-150).map(l => `<div class="${/⚠|失敗|錯誤|Error/.test(l) ? 'w' : ''}">${esc(l)}</div>`).join('') || '（沒有紀錄）'}</div>
+    <p class="muted" style="margin:8px 0 0">出貨電腦回報時間：${esc(s.at || '')}（${esc(s.device || '')}）　<a href="#" onclick="logout();return false">登出</a></p>
+  </div>`;
+  const lb = $('logbox'); if (lb) lb.scrollTop = lb.scrollHeight;
+}
+function runNow() {
+  if (!confirm('讓台灣的出貨電腦現在執行一次？\n\n會照平常排程一樣：酷澎取號、列印、開發票，再跑蝦皮。')) return;
+  send('run_now', {}, '立即執行');
+}
+
+/* ---------- 庫存 ---------- */
+function lvl(it) { if ((it.qty || 0) <= 0) return 'low'; if (it.safety && it.qty < it.safety) return 'warn'; return ''; }
+function rInv() {
+  const q = INVQ.trim().toLowerCase();
+  const rows = D.items.filter(it => !q || (it.code + ' ' + (it.name || '')).toLowerCase().includes(q));
+  const low = D.items.filter(it => lvl(it) === 'warn').length;
+  $('v-inv').innerHTML = `
+  <div class="card">
+    <input id="invq" placeholder="搜尋編號或名稱" value="${esc(INVQ)}" oninput="INVQ=this.value;rInvList()">
+    <p class="muted" style="margin:8px 0 0">共 ${D.items.length} 項${low ? `，<b class="warn">${low} 項低於安全庫存</b>` : ''}。點商品可以盤點、入庫、出庫。</p>
+  </div>
+  <div class="card list" id="invlist"></div>`;
+  rInvList();
+}
+function rInvList() {
+  const q = INVQ.trim().toLowerCase();
+  const rows = D.items.filter(it => !q || (it.code + ' ' + (it.name || '')).toLowerCase().includes(q));
+  $('invlist').innerHTML = rows.map(it => `<div class="row" onclick="invSheet('${esc(it.code)}')">
+    <span class="code">${esc(it.code)}號</span><div class="grow">${esc(it.name || '')}
+    <div class="muted">${it.safety ? '安全庫存 ' + it.safety : ''}${it.ordered ? '　已訂貨 ' + it.ordered : ''}${it.expiry ? '　到期 ' + esc(it.expiry) : ''}</div></div>
+    <div class="qty ${lvl(it)}">${it.qty ?? 0}</div></div>`).join('') || '<div class="muted">沒有符合的商品</div>';
+}
+async function invSheet(code) {
+  const it = D.items.find(x => String(x.code) === String(code)); if (!it) return;
+  $('sheetBody').innerHTML = `<h2 style="margin:0 0 4px">${esc(it.code)}號 ${esc(it.name || '')}</h2>
+    <p class="muted" style="margin:0 0 10px">目前庫存 <b class="big" style="color:var(--ink)">${it.qty ?? 0}</b></p>
+    <div class="seg" id="imode">${[['set', '盤點（改成）'], ['in', '入庫（＋）'], ['out', '出庫（－）']].map(([k, t], i) =>
+      `<button data-m="${k}" class="${i ? '' : 'on'}" onclick="document.querySelectorAll('#imode button').forEach(b=>b.classList.toggle('on',b===this))">${t}</button>`).join('')}</div>
+    <p><input id="iqty" type="number" inputmode="numeric" min="0" placeholder="數量"></p>
+    <p><input id="inote" placeholder="備註（可不填）"></p>
+    <button class="btn pri full" onclick="invSend('${esc(it.code)}')">送出給出貨電腦</button>
+    <h2 style="font-size:15px;margin:16px 0 6px">最近異動</h2><div id="imoves" class="muted">讀取中…</div>`;
+  $('sheet').classList.add('show');
+  const {data} = await sb.from('inv_moves').select('time,delta,after,kind,platform,order_id,note').eq('code', it.code).order('id', {ascending: false}).limit(15);
+  $('imoves').innerHTML = (data || []).map(m => `<div class="cmd"><b class="${m.delta < 0 ? 'low' : 'ok'}">${m.delta > 0 ? '+' : ''}${m.delta}</b> → ${m.after}　${esc(m.kind)} ${esc(m.platform || '')}
+    <span class="muted">${esc(new Date(m.time).toLocaleString('zh-TW', {hour12: false, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'}))}</span>
+    ${m.note || m.order_id ? `<div class="muted">${esc(m.order_id || '')} ${esc(m.note || '')}</div>` : ''}</div>`).join('') || '沒有紀錄';
+}
+function invSend(code) {
+  const mode = document.querySelector('#imode button.on').dataset.m, qty = parseInt($('iqty').value, 10);
+  if (!(qty >= 0) || (mode !== 'set' && !qty)) return toast('請填數量');
+  const word = {set: '盤點改成', in: '入庫', out: '出庫'}[mode];
+  if (!confirm(`${code}號 ${word} ${qty}？`)) return;
+  closeSheet(); send('inv', {code, mode, qty, note: $('inote').value.trim()}, `${code}號 ${word} ${qty}`);
+}
+function closeSheet() { $('sheet').classList.remove('show'); }
+
+/* ---------- 補印 ---------- */
+function rPrint() {
+  const r = D.recent || {};
+  const src = {coupang: r.coupang || [], shopee: r.shopee || [], woo: (r.woo || []).concat(r.woo_done || [])}[PTAB];
+  const ST = {pending: '處理中', done: '已印', ACCEPT: '付款完成', INSTRUCT: '準備中', DEPARTURE: '已出貨', DELIVERING: '配送中', FINAL_DELIVERY: '已送達', processing: '處理中', completed: '已完成'};
+  $('v-print').innerHTML = `
+  <div class="seg">${[['shopee', '蝦皮'], ['coupang', '酷澎'], ['woo', '官網']].map(([k, t]) =>
+    `<button class="${PTAB === k ? 'on' : ''}" onclick="PTAB='${k}';rPrint()">${t}</button>`).join('')}</div>
+  <div class="card list">${src.map(o => {
+    const id = PTAB === 'woo' ? o.id : o.id, num = PTAB === 'woo' ? '#' + o.number : o.id;
+    const st = PTAB === 'woo' ? (o.completed ? 'completed' : 'processing') : o.status;
+    const items = PTAB === 'woo' ? (o.items || []).map(i => `${i.name} ×${i.qty}`).join('、') : o.items;
+    const who = PTAB === 'woo' ? o.recipient : o.name;
+    return `<div><div class="row"><div class="grow"><b>${esc(who || '')}</b> <span class="tag">${esc(ST[st] || st || '')}</span>
+      <div class="muted">${esc(num)}　${esc(o.at || o.date || '')}${o.delivery ? '　' + esc(o.delivery) : ''}</div></div>
+      <button class="btn sm" onclick="reprint('${PTAB}','${esc(id)}','${esc(num)}')">補印</button></div>
+      <div class="muted">${esc(items || '')}</div></div>`; }).join('') || '<div class="muted">最近沒有訂單</div>'}</div>
+  <p class="muted">清單每分鐘由出貨電腦更新（${esc(r.at || '—')}）。補印會印寄件單／標籤＋商品明細（官網只印明細）。</p>`;
+}
+function reprint(plat, id, num) {
+  const name = {coupang: '酷澎', shopee: '蝦皮', woo: '官網'}[plat];
+  if (!confirm(`在台灣出貨電腦補印 ${name} ${num}？`)) return;
+  send('reprint', {platform: plat, id}, `補印 ${name} ${num}`);
+}
+
+/* ---------- 官網 ---------- */
+function rWoo() {
+  const r = D.recent || {}, rows = r.woo || [], done = r.woo_done || [];
+  $('v-woo').innerHTML = (r.woo_err ? `<div class="card low">⚠ ${esc(r.woo_err)}</div>` : '') + `
+  <div class="card"><h2>處理中（${rows.length}）</h2><div class="list">${rows.map(wooRow).join('') || '<div class="muted">沒有處理中的官網訂單</div>'}</div></div>
+  <div class="card"><h2>今天已完成（${done.length}）</h2><div class="list">${done.map(wooRow).join('') || '<div class="muted">沒有</div>'}</div></div>
+  <p class="muted">清單每分鐘由出貨電腦更新（${esc(r.at || '—')}）。</p>`;
+}
+function wooRow(o) {
+  const sh = o.ship || {};
+  return `<div><div class="row"><div class="grow"><b>#${esc(o.number)} ${esc(o.recipient)}</b>
+      <div class="muted">${esc(o.date || '')}　${esc(o.delivery || '')}　NT$ ${esc(o.total || '')}</div></div></div>
+    <div class="muted">${(o.items || []).map(i => `${esc(i.name)}${i.code ? ' <span class="code">' + esc(i.code) + '</span>' : ' <b class="low">沒有編號</b>'} ×${i.qty}`).join('、')}</div>
+    ${o.note ? `<div class="warn">備註：${esc(o.note)}</div>` : ''}
+    <div class="row" style="flex-wrap:wrap;margin-top:6px">
+      <button class="btn sm" data-c="${esc(sh.name || '')}" onclick="cp(this.dataset.c)">📋姓名</button>
+      <button class="btn sm" data-c="${esc(sh.phone || '')}" onclick="cp(this.dataset.c)">📋電話</button>
+      <button class="btn sm" data-c="${esc(((sh.postcode || '') + ' ' + (sh.address || '')).trim())}" onclick="cp(this.dataset.c)">📋地址</button>
+      ${o.invoice ? `<span class="tag done">發票 ${esc(o.invoice)}</span>` : ''}${o.tracking ? `<span class="tag done">新竹 ${esc(o.tracking)}</span>` : ''}
+    </div>
+    <div class="row" style="margin-top:8px">
+      ${o.completed ? `<button class="btn sm" onclick="wooInv(${o.id},'${esc(o.number)}',${o.invoice ? 'true' : 'false'})">${o.invoice ? '補印發票' : '開立／列印發票'}</button>`
+        : `<button class="btn sm pri" onclick="wooShip(${o.id},'${esc(o.number)}')">出貨（明細＋發票＋完成）</button>`}
+    </div>
+    ${o.tracking ? '' : `<div class="row" style="margin-top:8px"><input id="tk${o.id}" inputmode="numeric" placeholder="新竹運單號碼"><button class="btn sm pri" onclick="wooTrack(${o.id},'${esc(o.number)}')">儲存</button></div>`}
+  </div>`;
+}
+function cp(t) {
+  const d = document.createElement('textarea'); d.value = t; document.body.appendChild(d); d.select();
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).catch(() => document.execCommand('copy')).finally(() => d.remove());
+  toast('已複製：' + t, 1800);
+}
+function wooShip(id, num) {
+  if (!confirm(`官網 #${num} 出貨？\n\n台灣出貨電腦會：印明細＋感謝卡 → 開立並印發票 → 改成「已完成」（網站會寄通知信給客人）。`)) return;
+  send('woo_ship', {ids: [id]}, `官網 #${num} 出貨`);
+}
+function wooInv(id, num, reprint) {
+  if (!confirm(`${reprint ? '補印' : '開立／列印'}官網 #${num} 的發票？`)) return;
+  send('woo_invoice', {ids: [id], reprint}, `官網 #${num} 發票`);
+}
+function wooTrack(id, num) {
+  const v = ($('tk' + id).value || '').replace(/\s/g, '');
+  if (!/^\d{8,14}$/.test(v)) return toast('新竹物流運單號碼請填 8～14 位數字');
+  if (!confirm(`#${num} 加上新竹運單號碼 ${v}？\n\n會寫回網站、訂單改成「已完成」，並寄出貨通知和貨況查詢連結給客人。`)) return;
+  send('woo_tracking', {id, number: v}, `#${num} 運單號碼 ${v}`);
+}
+
+boot();
+</script>
+</body>
+</html>
