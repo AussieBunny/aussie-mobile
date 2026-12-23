@@ -105,7 +105,7 @@ const DEFAULT_KEY = 'sb_publishable_-WFSijovrr2-EZPam34Ttw_mWzNJ_N2';   // 公�
 const LS = {get: k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } },
             set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }};
 let sb = null, VIEW = 'status', D = {ship: null, recent: null, items: [], moves: [], cmds: []};
-let LOGTAB = 'schedule', PTAB = 'shopee', INVQ = '';
+let LOGTAB = 'schedule', PTAB = 'shopee', INVQ = '', PALL = false;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 function toast(t, ms = 3200) { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = 'none', ms); }
@@ -222,7 +222,7 @@ function rStatus() {
   <div class="card">
     <table class="cnt"><tr><th></th><th>待處理</th><th>今天已處理</th></tr>
       ${[['酷澎', cp.open, cp.done_today, 'coupang'], ['蝦皮', spPend, cnt.shopee_done, 'shopee'], ['官網', (r.woo || []).length, (r.woo_done || []).length, 'woo']].map(([n, a, b, k]) =>
-        `<tr onclick="PTAB='${k}';go('print')" style="cursor:pointer"><td>${n} <span class="muted">›</span></td><td class="${a ? 'warn' : ''}">${a ?? '—'}</td><td class="ok">${b ?? '—'}</td></tr>`).join('')}
+        `<tr onclick="PTAB='${k}';PALL=false;go('print')" style="cursor:pointer"><td>${n} <span class="muted">›</span></td><td class="${a ? 'warn' : ''}">${a ?? '—'}</td><td class="ok">${b ?? '—'}</td></tr>`).join('')}
     </table>
     <p class="muted" style="margin:2px 0 0;font-size:12px">點平台名稱可以直接看那個平台的訂單、補印</p>
     <p class="muted" style="margin:10px 0 4px">⏰ ${esc(s.auto || '')}</p>
@@ -296,7 +296,12 @@ function closeSheet() { $('sheet').classList.remove('show'); }
 /* ---------- 補印 ---------- */
 function rPrint() {
   const r = D.recent || {};
-  const src = {coupang: r.coupang || [], shopee: r.shopee || [], woo: (r.woo || []).concat(r.woo_done || [])}[PTAB];
+  const all = {coupang: r.coupang || [], shopee: r.shopee || [], woo: (r.woo || []).concat(r.woo_done || [])}[PTAB];
+  const tday = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);       // 台灣的今天
+  // 今天的出貨訂單＝今天印出的，或還沒印（處理中）的；官網＝處理中＋今天已完成
+  const isToday = o => PTAB === 'woo' || !o.printed_at ? (PTAB === 'woo' || o.status === 'pending' || !o.printed) : String(o.printed_at).startsWith(tday);
+  const src = PALL ? all : all.filter(isToday);
+  const hidden = all.length - src.length;
   const ST = {pending: '處理中', done: '已印', ACCEPT: '付款完成', INSTRUCT: '準備中', DEPARTURE: '已出貨', DELIVERING: '配送中', FINAL_DELIVERY: '已送達', processing: '處理中', completed: '已完成'};
   $('v-print').innerHTML = `
   <div class="seg">${[['shopee', '蝦皮'], ['coupang', '酷澎'], ['woo', '官網']].map(([k, t]) =>
@@ -316,7 +321,8 @@ function rPrint() {
         <button class="btn sm" onclick="reprint('${PTAB}','${esc(id)}','${esc(num)}','detail')">只印明細</button>`}
         ${PTAB !== 'shopee' && (o.inv_no || o.invoice) ? `<button class="btn sm" onclick="reprint('${PTAB}','${esc(id)}','${esc(num)}','invoice')">補印發票</button>` : ''}
       </div>
-      <div class="muted">${esc(items || '')}</div></div>`; }).join('') || '<div class="muted">最近沒有訂單</div>'}</div>
+      <div class="muted">${esc(items || '')}</div></div>`; }).join('') || '<div class="muted">' + (PALL ? '最近沒有訂單' : '今天還沒有出貨的訂單') + '</div>'}</div>
+  ${hidden || PALL ? `<button class="btn full" style="margin:0 0 12px" onclick="PALL=!PALL;rPrint()">${PALL ? '只看今天的出貨訂單' : `顯示之前的訂單（${hidden} 筆）`}</button>` : ''}
   <p class="muted">清單每分鐘由出貨電腦更新（${esc(r.at || '—')}）。按補印後，台灣的出貨電腦會在 10 秒內收到並直接印出來，完成後這裡會跳出結果。蝦皮的發票由蝦皮開立，不能在這裡補印。</p>`;
 }
 function reprint(plat, id, num, part) {
@@ -332,6 +338,7 @@ function rWoo() {
   $('v-woo').innerHTML = (r.woo_err ? `<div class="card low">⚠ ${esc(r.woo_err)}</div>` : '') + `
   <div class="card"><h2>處理中（${rows.length}）</h2><div class="list">${rows.map(wooRow).join('') || '<div class="muted">沒有處理中的官網訂單</div>'}</div></div>
   <div class="card"><h2>今天已完成（${done.length}）</h2><div class="list">${done.map(wooRow).join('') || '<div class="muted">沒有</div>'}</div></div>
+  ${hidden || PALL ? `<button class="btn full" style="margin:0 0 12px" onclick="PALL=!PALL;rPrint()">${PALL ? '只看今天的出貨訂單' : `顯示之前的訂單（${hidden} 筆）`}</button>` : ''}
   <p class="muted">清單每分鐘由出貨電腦更新（${esc(r.at || '—')}）。</p>`;
 }
 function wooRow(o) {
