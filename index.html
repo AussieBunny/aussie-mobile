@@ -221,9 +221,10 @@ function rStatus() {
   $('v-status').innerHTML = `
   <div class="card">
     <table class="cnt"><tr><th></th><th>待處理</th><th>今天已處理</th></tr>
-      ${[['酷澎', cp.open, cp.done_today], ['蝦皮', spPend, cnt.shopee_done], ['官網', (r.woo || []).length, (r.woo_done || []).length]].map(([n, a, b]) =>
-        `<tr><td>${n}</td><td class="${a ? 'warn' : ''}">${a ?? '—'}</td><td class="ok">${b ?? '—'}</td></tr>`).join('')}
+      ${[['酷澎', cp.open, cp.done_today, 'coupang'], ['蝦皮', spPend, cnt.shopee_done, 'shopee'], ['官網', (r.woo || []).length, (r.woo_done || []).length, 'woo']].map(([n, a, b, k]) =>
+        `<tr onclick="PTAB='${k}';go('print')" style="cursor:pointer"><td>${n} <span class="muted">›</span></td><td class="${a ? 'warn' : ''}">${a ?? '—'}</td><td class="ok">${b ?? '—'}</td></tr>`).join('')}
     </table>
+    <p class="muted" style="margin:2px 0 0;font-size:12px">點平台名稱可以直接看那個平台的訂單、補印</p>
     <p class="muted" style="margin:10px 0 4px">⏰ ${esc(s.auto || '')}</p>
     ${s.auto_last ? `<p class="muted" style="margin:0 0 4px">最近一次：${esc(String(s.auto_last).slice(0, 160))}</p>` : ''}
     <p class="muted" style="margin:0">Wing：${w.on === false ? '未使用' : w.ok ? '正常' : '⚠ ' + esc(w.msg || '未登入')}　蝦皮：${esc(sh.login || '—')}${sh.last_run ? '（' + esc(sh.last_run) + ' ' + esc(sh.last_result || '') + '）' : ''}</p>
