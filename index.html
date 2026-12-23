@@ -304,15 +304,19 @@ function rPrint() {
     const items = PTAB === 'woo' ? (o.items || []).map(i => `${i.name} ×${i.qty}`).join('、') : o.items;
     const who = PTAB === 'woo' ? o.recipient : o.name;
     return `<div><div class="row"><div class="grow"><b>${esc(who || '')}</b> <span class="tag">${esc(ST[st] || st || '')}</span>
-      <div class="muted">${esc(num)}　${esc(o.at || o.date || '')}${o.delivery ? '　' + esc(o.delivery) : ''}</div></div>
-      <button class="btn sm" onclick="reprint('${PTAB}','${esc(id)}','${esc(num)}')">補印</button></div>
+      <div class="muted">${esc(num)}　${esc(o.at || o.date || '')}${o.delivery ? '　' + esc(o.delivery) : ''}${o.inv_no || o.invoice ? '　發票 ' + esc(o.inv_no || o.invoice) : ''}</div></div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <button class="btn sm" onclick="reprint('${PTAB}','${esc(id)}','${esc(num)}','label')">${PTAB === 'woo' ? '補印明細' : '補印標籤＋明細'}</button>
+        ${PTAB !== 'shopee' && (o.inv_no || o.invoice) ? `<button class="btn sm" onclick="reprint('${PTAB}','${esc(id)}','${esc(num)}','invoice')">補印發票</button>` : ''}
+      </div></div>
       <div class="muted">${esc(items || '')}</div></div>`; }).join('') || '<div class="muted">最近沒有訂單</div>'}</div>
-  <p class="muted">清單每分鐘由出貨電腦更新（${esc(r.at || '—')}）。補印會印寄件單／標籤＋商品明細（官網只印明細）。</p>`;
+  <p class="muted">清單每分鐘由出貨電腦更新（${esc(r.at || '—')}）。按補印後，台灣的出貨電腦會在 10 秒內收到並直接印出來，完成後這裡會跳出結果。蝦皮的發票由蝦皮開立，不能在這裡補印。</p>`;
 }
-function reprint(plat, id, num) {
+function reprint(plat, id, num, part) {
   const name = {coupang: '酷澎', shopee: '蝦皮', woo: '官網'}[plat];
-  if (!confirm(`在台灣出貨電腦補印 ${name} ${num}？`)) return;
-  send('reprint', {platform: plat, id}, `補印 ${name} ${num}`);
+  const what = part === 'invoice' ? '發票' : (plat === 'woo' ? '明細' : '標籤＋明細');
+  if (!confirm(`在台灣出貨電腦補印 ${name} ${num} 的${what}？`)) return;
+  send('reprint', {platform: plat, id, part}, `補印 ${name} ${num} ${what}`);
 }
 
 /* ---------- 官網 ---------- */
