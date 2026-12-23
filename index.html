@@ -63,7 +63,7 @@ input,select,textarea{font:inherit;border:1px solid #cfd8d5;border-radius:10px;p
 </style>
 </head>
 <body>
-<header><h1>澳邦國際</h1><small id="hstat"><span class="dot"></span>連線中…</small></header>
+<header><h1>澳邦國際</h1><small id="hstat"><span class="dot"></span>連線中…</small><button id="logoutBtn" class="hide" onclick="if(confirm('要登出嗎？'))logout()" style="margin-left:6px;border:1px solid rgba(255,255,255,.5);background:none;color:#fff;border-radius:8px;padding:5px 10px;font-size:13px">登出</button></header>
 
 <div id="login" class="card hide">
   <h2>登入手機版出貨工作台</h2>
@@ -128,7 +128,7 @@ async function doLogin() {
   $('l_pw').value = '';
   start();
 }
-async function logout() { if (sb) await sb.auth.signOut(); location.reload(); }
+async function logout() { try { if (sb) await sb.auth.signOut(); } catch (e) {} try { Object.keys(localStorage).filter(k => k.startsWith('sb-')).forEach(k => localStorage.removeItem(k)); } catch (e) {} location.reload(); }
 
 async function boot() {
   sb = client();
@@ -138,7 +138,7 @@ async function boot() {
   start();
 }
 function start() {
-  $('login').classList.add('hide'); $('app').classList.remove('hide'); $('nav').classList.remove('hide');
+  $('login').classList.add('hide'); $('app').classList.remove('hide'); $('nav').classList.remove('hide'); $('logoutBtn').classList.remove('hide');
   refresh(); setInterval(() => { if (!document.hidden) refresh(); }, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 }
