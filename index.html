@@ -304,6 +304,7 @@ function rPrint() {
   const hidden = all.length - src.length;
   const ST = {pending: '處理中', done: '已印', ACCEPT: '付款完成', INSTRUCT: '準備中', DEPARTURE: '已出貨', DELIVERING: '配送中', FINAL_DELIVERY: '已送達', processing: '處理中', completed: '已完成'};
   $('v-print').innerHTML = `
+  <button class="btn full" style="margin:0 0 10px;background:#fff;border:1px solid var(--line)" onclick="go('status')">← 回首頁</button>
   <div class="seg">${[['shopee', '蝦皮'], ['coupang', '酷澎'], ['woo', '官網']].map(([k, t]) =>
     `<button class="${PTAB === k ? 'on' : ''}" onclick="PTAB='${k}';rPrint()">${t}</button>`).join('')}</div>
   <div class="card list">${src.map(o => {
