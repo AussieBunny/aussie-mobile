@@ -431,7 +431,10 @@ function hardReload() {
     if (sx === null) return;
     const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
     sx = null;
-    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2 || Date.now() - st > 800) return;
+    const ms = Date.now() - st, ax = Math.abs(dx), ay = Math.abs(dy);
+    // 比較靈敏：滑 40px 以上、或快速輕滑 25px 以上；橫向要比直向多一點就算
+    const ok = ax > ay * 1.2 && ((ax >= 40 && ms < 1200) || (ax >= 25 && ms < 300));
+    if (!ok) return;
     const i = ORDER.indexOf(VIEW), j = i + (dx < 0 ? 1 : -1);          // 右滑到左＝下一頁
     if (j < 0 || j >= ORDER.length) return;
     const m = $('app');
