@@ -142,6 +142,11 @@ async function boot() {
 }
 function start() {
   $('login').classList.add('hide'); $('app').classList.remove('hide'); $('nav').classList.remove('hide'); $('logoutBtn').classList.remove('hide'); $('reloadBtn').classList.remove('hide');
+  try {                                                  // 重新整理前在哪一頁，重新整理後就留在那一頁
+    const st = JSON.parse(sessionStorage.getItem('ab_view') || 'null');
+    sessionStorage.removeItem('ab_view');
+    if (st) { PTAB = st.p || PTAB; PALL = !!st.a; LOGTAB = st.l || LOGTAB; INVQ = st.q || ''; if (st.v && st.v !== 'status') go(st.v); }
+  } catch (e) {}
   refresh(); setInterval(() => { if (!document.hidden) refresh(); }, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 }
@@ -387,6 +392,7 @@ function wooTrack(id, num) {
 
 /* ---------- 往下拉重新整理（加到主畫面後 iPhone 沒有內建的下拉重新整理） ---------- */
 function hardReload() {
+  try { sessionStorage.setItem('ab_view', JSON.stringify({v: VIEW, p: PTAB, a: PALL, l: LOGTAB, q: INVQ, y: window.scrollY})); } catch (e) {}
   const u = new URL(location.href); u.searchParams.set('r', Date.now());   // 帶時間避免拿到舊版網頁
   location.replace(u.toString());
 }
