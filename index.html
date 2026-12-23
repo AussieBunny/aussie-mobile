@@ -304,7 +304,7 @@ function rPrint() {
     const items = PTAB === 'woo' ? (o.items || []).map(i => `${i.name} ×${i.qty}`).join('、') : o.items;
     const who = PTAB === 'woo' ? o.recipient : o.name;
     return `<div><div class="row"><div class="grow"><b>${esc(who || '')}</b> <span class="tag">${esc(ST[st] || st || '')}</span>
-      <div class="muted">${esc(num)}　${esc(o.at || o.date || '')}${o.delivery ? '　' + esc(o.delivery) : ''}${o.inv_no || o.invoice ? '　發票 ' + esc(o.inv_no || o.invoice) : ''}</div></div>
+      <div class="muted">${esc(num)}　${PTAB === 'coupang' ? '下單 ' : ''}${esc(String(o.at || o.date || '').replace('T', ' '))}${o.delivery ? '　' + esc(o.delivery) : ''}${o.inv_no || o.invoice ? '　發票 ' + esc(o.inv_no || o.invoice) : ''}${o.printed_at ? '<br>印出：' + esc(o.printed_at) : ''}</div></div>
       <div style="display:flex;flex-direction:column;gap:6px">
         <button class="btn sm" onclick="reprint('${PTAB}','${esc(id)}','${esc(num)}','label')">${PTAB === 'woo' ? '補印明細' : '補印標籤＋明細'}</button>
         ${PTAB !== 'shopee' && (o.inv_no || o.invoice) ? `<button class="btn sm" onclick="reprint('${PTAB}','${esc(id)}','${esc(num)}','invoice')">補印發票</button>` : ''}
