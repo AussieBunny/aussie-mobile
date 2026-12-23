@@ -225,6 +225,9 @@ function rStatus() {
         `<tr onclick="PTAB='${k}';PALL=false;go('print')" style="cursor:pointer"><td>${n} <span class="muted">›</span></td><td class="${a ? 'warn' : ''}">${a ?? '—'}</td><td class="ok">${b ?? '—'}</td></tr>`).join('')}
     </table>
     <p class="muted" style="margin:2px 0 0;font-size:12px">點平台名稱可以直接看那個平台的訂單、補印</p>
+    ${sh.peek ? `<div class="alert" style="border-left-color:${sh.peek.toship ? 'var(--amber)' : 'var(--green)'};background:#f7faf9;margin-top:10px">
+      🌙 <b>蝦皮待出貨（還沒安排出貨）：${sh.peek.toship ?? '—'} 筆</b>
+      <div class="muted">${esc(sh.peek.at || '')} 查詢${sh.peek.chips && sh.peek.chips.length ? '：' + esc(sh.peek.chips.join('、')) : ''}${sh.peek.toship == null ? '　' + esc(sh.peek.msg || '') : ''}<br>非出貨時間每小時自動查一次，只看數量、不會出貨</div></div>` : ''}
     <p class="muted" style="margin:10px 0 4px">⏰ ${esc(s.auto || '')}</p>
     ${s.auto_last ? `<p class="muted" style="margin:0 0 4px">最近一次：${esc(String(s.auto_last).slice(0, 160))}</p>` : ''}
     <p class="muted" style="margin:0">Wing：${w.on === false ? '未使用' : w.ok ? '正常' : '⚠ ' + esc(w.msg || '未登入')}　蝦皮：${esc(sh.login || '—')}${sh.last_run ? '（' + esc(sh.last_run) + ' ' + esc(sh.last_result || '') + '）' : ''}</p>
