@@ -98,6 +98,7 @@ input,select,textarea{font:inherit;border:1px solid #cfd8d5;border-radius:10px;p
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const DEFAULT_URL = 'https://opyciezhicglzlbidbpw.supabase.co';
+const DEFAULT_KEY = 'sb_publishable_-WFSijovrr2-EZPam34Ttw_mWzNJ_N2';   // 公開用金鑰（不是 Secret key）
 const LS = {get: k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } },
             set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }};
 let sb = null, VIEW = 'status', D = {ship: null, recent: null, items: [], moves: [], cmds: []};
@@ -108,11 +109,11 @@ function toast(t, ms = 3200) { const e = $('toast'); e.textContent = t; e.style.
 
 /* ---------- 連線／登入 ---------- */
 function client() {
-  const url = LS.get('ab_url') || DEFAULT_URL, key = LS.get('ab_key');
+  const url = LS.get('ab_url') || DEFAULT_URL, key = LS.get('ab_key') || DEFAULT_KEY;
   if (!url || !key) return null;
   return window.supabase.createClient(url, key, {auth: {persistSession: true, autoRefreshToken: true}});
 }
-function showCfg() { $('cfgbox').classList.remove('hide'); $('c_url').value = LS.get('ab_url') || DEFAULT_URL; $('c_key').value = LS.get('ab_key'); }
+function showCfg() { $('cfgbox').classList.remove('hide'); $('c_url').value = LS.get('ab_url') || DEFAULT_URL; $('c_key').value = LS.get('ab_key') || DEFAULT_KEY; }
 async function doLogin() {
   if (!$('cfgbox').classList.contains('hide')) {
     const u = $('c_url').value.trim().replace(/\/+$/, ''), k = $('c_key').value.trim();
