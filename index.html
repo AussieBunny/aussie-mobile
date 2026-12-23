@@ -14,7 +14,7 @@
 <style>
 :root{--brand:#0f6b5f;--side:#0f4c45;--bg:#f3f5f4;--card:#fff;--line:#e3e8e6;--mute:#6b7a76;--red:#c8322a;--amber:#b7791f;--green:#1f8a4c;--ink:#1d2a27}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,"PingFang TC","Microsoft JhengHei",sans-serif}
+html,body{overflow-x:hidden;margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,"PingFang TC","Microsoft JhengHei",sans-serif}
 header{position:sticky;top:0;z-index:5;background:var(--side);color:#fff;padding:calc(env(safe-area-inset-top) + 10px) 16px 10px;display:flex;align-items:center;gap:10px}
 header h1{font-size:18px;margin:0;flex:1}
 header .dot{width:10px;height:10px;border-radius:50%;background:#999;display:inline-block;margin-right:6px}
@@ -404,6 +404,7 @@ function hardReload() {
   }, {passive: true});
   window.addEventListener('touchmove', e => {
     if (y0 === null) return;
+    if (window.__hswipe) { y0 = null; ind.style.opacity = 0; $('app').style.transform = ''; return; }
     dy = e.touches[0].clientY - y0;
     if (dy <= 0) { ind.style.opacity = 0; $('app').style.transform = ''; return; }
     const d = Math.min(dy, 140);
@@ -417,31 +418,80 @@ function hardReload() {
   });
 })();
 
-/* ---------- 左右滑動換頁：狀態 ⇄ 庫存 ⇄ 補印 ⇄ 官網 ---------- */
+/* ---------- 左右滑動換頁（跟 iPhone 原生一樣：頁面跟著手指走，放開後彈過去）：狀態 ⇄ 庫存 ⇄ 補印 ⇄ 官網 ---------- */
 (function () {
   const ORDER = ['status', 'inv', 'print', 'woo'];
-  let sx = null, sy = 0, st = 0;
+  const RENDER = {status: () => rStatus(), inv: () => rInv(), print: () => rPrint(), woo: () => rWoo()};
+  const EASE = 'transform .32s cubic-bezier(.22,.9,.25,1)';
+  let sx = null, sy = 0, st = 0, dx = 0, lock = null, nb = null, nbDir = 0, W = 0, lastX = 0, lastT = 0, vel = 0;
+  const sec = v => $('v-' + v);
+  function placeNb(dir) {                     // dir -1：下一頁從右邊進來；+1：上一頁從左邊進來
+    const j = ORDER.indexOf(VIEW) + (dir < 0 ? 1 : -1);
+    const want = j >= 0 && j < ORDER.length ? ORDER[j] : null;
+    if (nb && nb !== want) { sec(nb).classList.add('hide'); sec(nb).style.cssText = ''; }
+    nb = want; nbDir = dir;
+    if (!nb) return;
+    const el = sec(nb);
+    if (el.classList.contains('hide')) {
+      RENDER[nb]();
+      const top = Math.max(0, window.scrollY - $('app').offsetTop) + 12;
+      el.style.cssText = `position:absolute;left:12px;right:12px;top:${top}px;will-change:transform`;
+      el.classList.remove('hide');
+    }
+  }
+  function reset() {
+    const cur = sec(VIEW); cur.style.cssText = '';
+    if (nb) { sec(nb).classList.add('hide'); sec(nb).style.cssText = ''; }
+    nb = null; lock = null; window.__hswipe = false;
+  }
   window.addEventListener('touchstart', e => {
     const t = e.target;
     if (e.touches.length !== 1 || $('sheet').classList.contains('show') || $('app').classList.contains('hide')
         || (t.closest && t.closest('input,textarea,select,.log'))) { sx = null; return; }
-    sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now();
+    sx = lastX = e.touches[0].clientX; sy = e.touches[0].clientY; st = lastT = Date.now(); dx = 0; vel = 0;
+    lock = null; W = window.innerWidth;
   }, {passive: true});
-  window.addEventListener('touchend', e => {
+  window.addEventListener('touchmove', e => {
     if (sx === null) return;
-    const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    const x = e.touches[0].clientX, y = e.touches[0].clientY;
+    dx = x - sx; const dy = y - sy;
+    if (lock === null && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) {
+      lock = Math.abs(dx) > Math.abs(dy) ? 'h' : 'v';
+      if (lock === 'h') { window.__hswipe = true; $('app').style.position = 'relative'; }
+    }
+    if (lock !== 'h') return;
+    e.preventDefault();                                        // 橫滑時不要同時上下捲
+    const now = Date.now(); vel = (x - lastX) / Math.max(1, now - lastT); lastX = x; lastT = now;
+    const dir = dx < 0 ? -1 : 1;
+    if (dir !== nbDir || !nb) placeNb(dir);
+    const shown = nb ? dx : dx * 0.3;                          // 第一頁／最後一頁：像 iPhone 一樣有阻力
+    sec(VIEW).style.transform = `translateX(${shown}px)`;
+    if (nb) sec(nb).style.transform = `translateX(${shown + (dir < 0 ? W : -W)}px)`;
+  }, {passive: false});
+  window.addEventListener('touchend', () => {
+    if (sx === null) return;
     sx = null;
-    const ms = Date.now() - st, ax = Math.abs(dx), ay = Math.abs(dy);
-    // 比較靈敏：滑 40px 以上、或快速輕滑 25px 以上；橫向要比直向多一點就算
-    const ok = ax > ay * 1.2 && ((ax >= 40 && ms < 1200) || (ax >= 25 && ms < 300));
-    if (!ok) return;
-    const i = ORDER.indexOf(VIEW), j = i + (dx < 0 ? 1 : -1);          // 右滑到左＝下一頁
-    if (j < 0 || j >= ORDER.length) return;
-    const m = $('app');
-    m.style.transition = 'none'; m.style.transform = `translateX(${dx < 0 ? 40 : -40}px)`; m.style.opacity = '.4';
-    go(ORDER[j]);
-    requestAnimationFrame(() => { m.style.transition = 'transform .18s, opacity .18s'; m.style.transform = ''; m.style.opacity = '';
-      setTimeout(() => { m.style.transition = ''; }, 200); });
+    if (lock !== 'h') { lock = null; window.__hswipe = false; return; }
+    const cur = sec(VIEW), dir = dx < 0 ? -1 : 1;
+    const go_ = nb && (Math.abs(dx) > W * 0.28 || (Math.abs(vel) > 0.35 && Math.sign(vel) === dir));
+    cur.style.transition = EASE; if (nb) sec(nb).style.transition = EASE;
+    if (go_) {
+      const target = nb;
+      cur.style.transform = `translateX(${dir < 0 ? -W : W}px)`;
+      sec(target).style.transform = 'translateX(0)';
+      setTimeout(() => {
+        cur.style.cssText = ''; sec(target).style.cssText = ''; $('app').style.position = '';
+        nb = null; lock = null; window.__hswipe = false;
+        VIEW = target;
+        document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === target));
+        ORDER.forEach(x => sec(x).classList.toggle('hide', x !== target));
+        window.scrollTo(0, 0);
+      }, 320);
+    } else {
+      cur.style.transform = 'translateX(0)';
+      if (nb) sec(nb).style.transform = `translateX(${nbDir < 0 ? W : -W}px)`;
+      setTimeout(() => { reset(); $('app').style.position = ''; }, 320);
+    }
   });
 })();
 
