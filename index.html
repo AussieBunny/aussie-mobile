@@ -344,7 +344,6 @@ function rWoo() {
   $('v-woo').innerHTML = (r.woo_err ? `<div class="card low">⚠ ${esc(r.woo_err)}</div>` : '') + `
   <div class="card"><h2>處理中（${rows.length}）</h2><div class="list">${rows.map(wooRow).join('') || '<div class="muted">沒有處理中的官網訂單</div>'}</div></div>
   <div class="card"><h2>今天已完成（${done.length}）</h2><div class="list">${done.map(wooRow).join('') || '<div class="muted">沒有</div>'}</div></div>
-  ${hidden || PALL ? `<button class="btn full" style="margin:0 0 12px" onclick="PALL=!PALL;rPrint()">${PALL ? '只看今天的出貨訂單' : `顯示之前的訂單（${hidden} 筆）`}</button>` : ''}
   <p class="muted">清單每分鐘由出貨電腦更新（${esc(r.at || '—')}）。</p>`;
 }
 function wooRow(o) {
