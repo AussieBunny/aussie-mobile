@@ -246,10 +246,10 @@ function rStatus() {
   <div class="card"><h2>紀錄</h2>
     <div class="seg">${[['schedule', '排程'], ['shopee', '蝦皮'], ['coupang', '酷澎'], ['workbench', '工作台']].map(([k, t]) =>
       `<button class="${LOGTAB === k ? 'on' : ''}" onclick="LOGTAB='${k}';rStatus()">${t}</button>`).join('')}</div>
-    <div class="log" id="logbox">${logs.slice(-150).map(l => `<div class="${/⚠|失敗|錯誤|Error/.test(l) ? 'w' : ''}">${esc(l)}</div>`).join('') || '（沒有紀錄）'}</div>
+    <div class="log" id="logbox">${logs.slice(-150).reverse().map(l => `<div class="${/⚠|失敗|錯誤|Error/.test(l) ? 'w' : ''}">${esc(l)}</div>`).join('') || '（沒有紀錄）'}</div>
     <p class="muted" style="margin:8px 0 0">出貨電腦回報時間：${esc(s.at || '')}（${esc(s.device || '')}）　<a href="#" onclick="logout();return false">登出</a></p>
   </div>`;
-  const lb = $('logbox'); if (lb) lb.scrollTop = lb.scrollHeight;
+  const lb = $('logbox'); if (lb) lb.scrollTop = 0;      // 最新的在最上面
 }
 function runNow() {
   if (!confirm('讓台灣的出貨電腦現在執行一次？\n\n會照平常排程一樣：酷澎取號、列印、開發票，再跑蝦皮。')) return;
