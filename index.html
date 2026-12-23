@@ -8,7 +8,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="澳邦出貨">
 <meta name="theme-color" content="#0f4c45">
-<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="apple-touch-icon" href="icon-180.png?v=2">
+<link rel="icon" href="icon-192.png?v=2">
 <link rel="manifest" href="manifest.webmanifest">
 <title>澳邦國際・出貨工作台</title>
 <style>
@@ -16,7 +17,8 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{overflow-x:hidden;margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,"PingFang TC","Microsoft JhengHei",sans-serif}
 header{position:sticky;top:0;z-index:5;background:var(--side);color:#fff;padding:calc(env(safe-area-inset-top) + 10px) 16px 10px;display:flex;align-items:center;gap:10px}
-header h1{font-size:18px;margin:0;flex:1}
+header h1{font-size:18px;margin:0;white-space:nowrap}
+header small{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}
 header .dot{width:10px;height:10px;border-radius:50%;background:#999;display:inline-block;margin-right:6px}
 header small{opacity:.85;font-size:12px}
 main{padding:12px 12px calc(env(safe-area-inset-bottom) + 84px)}
@@ -65,10 +67,11 @@ input,select,textarea{font:inherit;border:1px solid #cfd8d5;border-radius:10px;p
 </style>
 </head>
 <body>
-<header><h1>澳邦國際</h1><small id="hstat"><span class="dot"></span>連線中…</small><button id="reloadBtn" class="hide" onclick="hardReload()" style="margin-left:6px;border:1px solid rgba(255,255,255,.5);background:none;color:#fff;border-radius:8px;padding:5px 9px;font-size:15px" aria-label="重新整理">⟳</button><button id="logoutBtn" class="hide" onclick="if(confirm('要登出嗎？'))logout()" style="margin-left:6px;border:1px solid rgba(255,255,255,.5);background:none;color:#fff;border-radius:8px;padding:5px 10px;font-size:13px">登出</button></header>
+<header><img src="logo-96.png" alt="" style="width:34px;height:34px;border-radius:50%;box-shadow:0 0 0 2px rgba(255,255,255,.55)"><h1>澳邦國際</h1><small id="hstat"><span class="dot"></span>連線中…</small><button id="reloadBtn" class="hide" onclick="hardReload()" style="margin-left:6px;border:1px solid rgba(255,255,255,.5);background:none;color:#fff;border-radius:8px;padding:5px 9px;font-size:15px" aria-label="重新整理">⟳</button><button id="logoutBtn" class="hide" onclick="if(confirm('要登出嗎？'))logout()" style="margin-left:6px;border:1px solid rgba(255,255,255,.5);background:none;color:#fff;border-radius:8px;padding:5px 10px;font-size:13px">登出</button></header>
 
 <div id="login" class="card hide">
-  <h2>登入手機版出貨工作台</h2>
+  <p style="text-align:center;margin:4px 0 10px"><img src="icon-192.png" alt="Aussie Bunny" style="width:96px;height:96px;border-radius:22px"></p>
+  <h2 style="text-align:center">登入手機版出貨工作台</h2>
   <div id="cfgbox" class="hide">
     <p class="muted">第一次使用：填入雲端資料庫的連線資料（Supabase → Project Settings → API）。這是公開用的金鑰，<b>不是</b> Secret key。</p>
     <p><input id="c_url" placeholder="雲端網址 https://xxxx.supabase.co" autocapitalize="off" autocorrect="off"></p>
@@ -184,7 +187,7 @@ function ageMin() {
 function render() {
   const a = ageMin();
   $('hstat').innerHTML = a === null ? '<span class="dot"></span>沒有出貨電腦資料'
-    : `<span class="dot" style="background:${a <= 5 ? '#3ddc84' : a <= 15 ? '#f6c344' : '#ff6b5f'}"></span>出貨電腦 ${a <= 1 ? '剛剛' : a + ' 分鐘前'}回報`;
+    : `<span class="dot" style="background:${a <= 5 ? '#3ddc84' : a <= 15 ? '#f6c344' : '#ff6b5f'}"></span>${a <= 1 ? '剛剛回報' : a < 60 ? a + ' 分前回報' : Math.floor(a / 60) + ' 小時前回報'}`;
   ({status: rStatus, inv: rInv, print: rPrint, woo: rWoo})[VIEW]();
 }
 
