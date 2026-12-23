@@ -33,6 +33,7 @@ nav button.on{color:var(--brand);font-weight:700}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
 .chip{flex:1;min-width:90px;background:#eef6f4;border-radius:10px;padding:8px 10px}
 .chip.red{background:#fde8e6;color:var(--red)}.chip.amber{background:#fdf3e1;color:var(--amber)}
+.cnt{width:100%;border-collapse:collapse;text-align:center}.cnt th{font-size:13px;color:var(--mute);font-weight:600;padding:2px 0 6px}.cnt td{font-size:28px;font-weight:700;padding:6px 0;border-top:1px solid var(--line)}.cnt td:first-child{font-size:17px;text-align:left;color:var(--side)}
 .chip span{font-size:12px;display:block;color:inherit;opacity:.85}
 .btn{white-space:nowrap;border:0;border-radius:10px;padding:12px 14px;font-size:16px;background:#e8eeec;color:var(--ink);font-weight:600}
 .btn.pri{background:var(--brand);color:#fff}.btn.red{background:var(--red);color:#fff}
@@ -211,17 +212,16 @@ function rStatus() {
   if (!s) { $('v-status').innerHTML = '<div class="card">還沒有出貨電腦的狀態。</div>' + cmdList(); return; }
   const cp = s.coupang || {}, sh = s.shopee || {}, w = s.wing || {}, pr = s.progress || {};
   const r = D.recent || {};
-  const spPend = sh.pending ?? (r.shopee || []).filter(o => o.status === 'pending').length;
+  const cnt = r.counts || {};
+  const spPend = sh.pending ?? cnt.shopee_pending ?? (r.shopee || []).filter(o => o.status === 'pending').length;
   const alerts = (s.alerts || []).map(x => `<div class="alert"><b>${esc(x.title || '')}</b>${x.hint ? `<div class="muted">${esc(x.hint)}</div>` : ''}</div>`).join('');
   const logs = (s.logs || {})[LOGTAB] || [];
   $('v-status').innerHTML = `
   <div class="card">
-    <div class="chips">
-      <div class="chip"><span>酷澎 待出貨</span><b class="big">${cp.open ?? '—'}</b></div>
-      <div class="chip"><span>酷澎 今天已印</span><b class="big">${cp.done_today ?? '—'}</b></div>
-      <div class="chip ${spPend ? 'amber' : ''}"><span>蝦皮 處理中</span><b class="big">${spPend}</b></div>
-      <div class="chip"><span>官網 處理中</span><b class="big">${(r.woo || []).length}</b></div>
-    </div>
+    <table class="cnt"><tr><th></th><th>待處理</th><th>今天已處理</th></tr>
+      ${[['酷澎', cp.open, cp.done_today], ['蝦皮', spPend, cnt.shopee_done], ['官網', (r.woo || []).length, (r.woo_done || []).length]].map(([n, a, b]) =>
+        `<tr><td>${n}</td><td class="${a ? 'warn' : ''}">${a ?? '—'}</td><td class="ok">${b ?? '—'}</td></tr>`).join('')}
+    </table>
     <p class="muted" style="margin:10px 0 4px">⏰ ${esc(s.auto || '')}</p>
     ${s.auto_last ? `<p class="muted" style="margin:0 0 4px">最近一次：${esc(String(s.auto_last).slice(0, 160))}</p>` : ''}
     <p class="muted" style="margin:0">Wing：${w.on === false ? '未使用' : w.ok ? '正常' : '⚠ ' + esc(w.msg || '未登入')}　蝦皮：${esc(sh.login || '—')}${sh.last_run ? '（' + esc(sh.last_run) + ' ' + esc(sh.last_result || '') + '）' : ''}</p>
