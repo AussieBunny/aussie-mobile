@@ -194,7 +194,7 @@ function render() {
 }
 
 /* ---------- 送指令給出貨電腦 ---------- */
-const CMD_NAME = {run_now: '立即執行', reprint: '補印', inv: '庫存', woo_tracking: '官網運單號碼', woo_ship: '官網出貨', woo_invoice: '官網發票', hct_ship: '新竹出貨', hct_manual: '新竹託運單', hct_reprint: '補印新竹標籤'};
+const CMD_NAME = {run_now: '立即執行', reprint: '補印', inv: '庫存', woo_tracking: '官網運單號碼', woo_ship: '官網出貨', woo_invoice: '官網發票', hct_ship: '新竹出貨', hct_manual: '新竹託運單', hct_reprint: '補印新竹標籤', hct_void: '作廢新竹託運單'};
 async function send(cmd, args, label) {
   const {data, error} = await sb.from('mobile_cmds').insert({cmd, args}).select('id').single();
   if (error) { toast('送出失敗：' + error.message); return; }
@@ -422,8 +422,11 @@ function hctCard(r) {
     <div class="row" style="margin-top:8px"><button class="btn pri" onclick="hctNew()">建立並列印</button></div>
     <div class="list" style="margin-top:10px">${jobs.map(j => `<div class="row"><div class="grow"><b>${esc(j.name)}</b>
         <div class="muted">${esc(j.at || '')}　${esc(j.src || '')} ${esc(j.order || '')}</div></div>
-        ${j.no ? `<b style="font-size:17px;letter-spacing:1px" onclick="cp('${esc(j.no)}')">${esc(j.no)}</b>
-          <button class="btn sm" onclick="hctRe('${esc(j.key)}','${esc(j.name)}')">補印</button>` : `<span class="tag">${esc(j.status || '')}</span>`}</div>`).join('')
+        ${j.voided ? `<s class="muted">${esc(j.no)}</s> <span class="tag failed">已作廢</span>`
+          : j.no ? `<b style="font-size:17px;letter-spacing:1px" onclick="cp('${esc(j.no)}')">${esc(j.no)}</b></div>
+          <div class="row" style="justify-content:flex-end;margin:-2px 0 6px"><button class="btn sm" onclick="hctRe('${esc(j.key)}','${esc(j.name)}')">補印</button>
+          <button class="btn sm" style="color:#c0392b" onclick="hctVoid('${esc(j.key)}','${esc(j.name)}','${esc(j.no)}')">作廢</button>`
+          : `<span class="tag">${esc(j.status || '')}</span>`}</div>`).join('')
       || '<div class="muted">最近 3 天沒有新竹託運單</div>'}</div></div>`;
 }
 function rHct() { $('v-hct').innerHTML = hctCard(D.recent || {}); }
@@ -435,6 +438,10 @@ function hctNew() {
   const key = `m:${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
   send('hct_manual', {key, name, tel, addr, qty, memo}, `新竹託運單 ${name}`);
   ['hn', 'ht', 'ha', 'hm'].forEach(i => $(i).value = ''); $('hq').value = 1;
+}
+function hctVoid(key, name, no) {
+  if (!confirm(`作廢這張新竹託運單？\n${name}　運單號碼 ${no}\n\n台灣出貨電腦會到新竹後台把這張刪除，標籤就不能用了（已經集貨的不能作廢）。`)) return;
+  send('hct_void', {key}, `作廢新竹 ${name} ${no}`);
 }
 function hctRe(key, name) { if (confirm(`補印 ${name} 的新竹標籤？`)) send('hct_reprint', {key}, `補印新竹標籤 ${name}`); }
 function hctShip(id, num) {
