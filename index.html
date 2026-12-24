@@ -424,7 +424,7 @@ function hctCard(r) {
     <div class="list" style="margin-top:10px">${jobs.map(j => `<div class="row"><div class="grow"><b>${esc(j.name)}</b>
         <div class="muted">${esc(j.at || '')}　${esc(j.src || '')} ${esc(j.order || '')}</div></div>
         ${j.voided ? `<s class="muted">${esc(j.no)}</s> <span class="tag failed">已作廢</span>`
-          : j.no ? `<a href="https://www.hct.com.tw/search/searchgoods_n.aspx" target="_blank" onclick="cp('${esc(j.no)}')" style="font-size:17px;letter-spacing:1px;font-weight:700">${esc(j.no)} 🔍</a></div>
+          : j.no ? `<a href="http://cagweb01.hct.com.tw/pls/hctweb/C_PIKAM020AS?pACT=C_POKAM31&pINVOICE_NO=${esc(j.no)}" target="_blank" style="font-size:17px;letter-spacing:1px;font-weight:700">${esc(j.no)} 🔍</a></div>
           <div class="row" style="justify-content:flex-end;margin:-2px 0 6px"><button class="btn sm" onclick="cp('${esc(j.no)}')">📋複製</button><button class="btn sm" onclick="hctRe('${esc(j.key)}','${esc(j.name)}')">補印</button>
           <button class="btn sm" style="color:#c0392b" onclick="hctVoid('${esc(j.key)}','${esc(j.name)}','${esc(j.no)}')">作廢</button>`
           : `<span class="tag">${esc(j.status || '')}</span>`}</div>`).join('')
@@ -478,7 +478,7 @@ function hctVoid(key, name, no) {
 }
 function hctRe(key, name) { if (confirm(`補印 ${name} 的新竹標籤？`)) send('hct_reprint', {key}, `補印新竹標籤 ${name}`); }
 function hctShip(id, num) {
-  if (!confirm(`官網 #${num} 用新竹物流出貨？\n\n台灣出貨電腦會：建立新竹託運單（會計費）→ 印標籤 → 印明細 → 開立並印發票 → 運單號碼寫回網站（改成「已完成」，寄出貨通知和貨況查詢方式給客人）。`)) return;
+  if (!confirm(`官網 #${num} 用新竹物流出貨？\n\n台灣出貨電腦會：建立新竹託運單（會計費）→ 印標籤 → 印明細 → 開立並印發票 → 運單號碼寫回網站（改成「已完成」，寄出貨通知和貨況查詢連結給客人）。`)) return;
   send('hct_ship', {ids: [id]}, `官網 #${num} 新竹出貨`);
 }
 function wooRow(o) {
@@ -516,7 +516,7 @@ function wooInv(id, num, reprint) {
 function wooTrack(id, num) {
   const v = ($('tk' + id).value || '').replace(/\s/g, '');
   if (!/^\d{8,14}$/.test(v)) return toast('新竹物流運單號碼請填 8～14 位數字');
-  if (!confirm(`#${num} 加上新竹運單號碼 ${v}？\n\n會寫回網站、訂單改成「已完成」，並寄出貨通知和貨況查詢方式給客人。`)) return;
+  if (!confirm(`#${num} 加上新竹運單號碼 ${v}？\n\n會寫回網站、訂單改成「已完成」，並寄出貨通知和貨況查詢連結給客人。`)) return;
   send('woo_tracking', {id, number: v}, `#${num} 運單號碼 ${v}`);
 }
 
