@@ -88,13 +88,15 @@ input,select,textarea{font:inherit;border:1px solid #cfd8d5;border-radius:10px;p
   <section id="v-inv" class="hide"></section>
   <section id="v-print" class="hide"></section>
   <section id="v-woo" class="hide"></section>
+  <section id="v-hct" class="hide"></section>
 </main>
 
 <nav id="nav" class="hide">
-  <button data-v="status" class="on" onclick="go('status')"><b>📦</b>狀態</button>
+  <button data-v="status" class="on" onclick="go('status')"><b>🏠</b>首頁</button>
   <button data-v="inv" onclick="go('inv')"><b>🗃</b>庫存</button>
   <button data-v="print" onclick="go('print')"><b>🖨</b>補印</button>
   <button data-v="woo" onclick="go('woo')"><b>🛒</b>官網</button>
+  <button data-v="hct" onclick="go('hct')"><b>🚚</b>新竹物流</button>
 </nav>
 
 <div class="sheet" id="sheet" onclick="if(event.target===this)closeSheet()"><div id="sheetBody"></div></div>
@@ -156,7 +158,7 @@ function start() {
 function go(v) {
   VIEW = v;
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
-  ['status', 'inv', 'print', 'woo'].forEach(x => $('v-' + x).classList.toggle('hide', x !== v));
+  ['status', 'inv', 'print', 'woo', 'hct'].forEach(x => $('v-' + x).classList.toggle('hide', x !== v));
   render(); window.scrollTo(0, 0);
 }
 
@@ -188,7 +190,7 @@ function render() {
   const a = ageMin();
   $('hstat').innerHTML = a === null ? '<span class="dot"></span>沒有出貨電腦資料'
     : `<span class="dot" style="background:${a <= 5 ? '#3ddc84' : a <= 15 ? '#f6c344' : '#ff6b5f'}"></span>${a <= 1 ? '剛剛回報' : a < 60 ? a + ' 分前回報' : Math.floor(a / 60) + ' 小時前回報'}`;
-  ({status: rStatus, inv: rInv, print: rPrint, woo: rWoo})[VIEW]();
+  ({status: rStatus, inv: rInv, print: rPrint, woo: rWoo, hct: rHct})[VIEW]();
 }
 
 /* ---------- 送指令給出貨電腦 ---------- */
@@ -377,7 +379,7 @@ function jpCard(r) {
     <p class="muted" style="margin:6px 0 0;font-size:12px">${esc(j.at || '')} 更新（每 10 分鐘）</p></div>`;
 }
 // 官網頁的區塊可以用 ▲▼ 調整順序（記在這支手機上）
-const WOO_DEFAULT = ['pending', 'hct', 'done', 'jetpack'];
+const WOO_DEFAULT = ['pending', 'done', 'jetpack'];
 function wooOrder() {
   let o = [];
   try { o = JSON.parse(LS.get('ab_woo_order') || '[]'); } catch (e) {}
@@ -401,7 +403,6 @@ function rWoo() {
   const blocks = {
     jetpack: jpCard(r).replace('<h2>網站流量（Jetpack）</h2>', `<h2>網站流量（Jetpack）${moveBtns('jetpack')}</h2>`),
     pending: `<div class="card"><h2>處理中（${rows.length}）${moveBtns('pending')}</h2><div class="list">${rows.map(wooRow).join('') || '<div class="muted">沒有處理中的官網訂單</div>'}</div></div>`,
-    hct: hctCard(r),
     done: `<div class="card"><h2>今天已完成（${done.length}）${moveBtns('done')}</h2><div class="list">${done.map(wooRow).join('') || '<div class="muted">沒有</div>'}</div></div>`,
   };
   $('v-woo').innerHTML = (r.woo_err ? `<div class="card low">⚠ ${esc(r.woo_err)}</div>` : '') +
@@ -411,7 +412,7 @@ function hctCard(r) {
   const keep = id => esc(($(id) || {}).value || '');
   const jobs = r.hct || [];
   const login = r.hct_login === false ? '<div class="warn">新竹後台還沒登入：請在台灣出貨電腦的新竹視窗輸入驗證碼登入</div>' : '';
-  return `<div class="card"><h2>新竹託運單${moveBtns('hct')}</h2>${login}
+  return `<div class="card"><h2>新竹託運單（手動填寫）</h2>${login}
     <div class="muted">填好按「建立並列印」，台灣出貨電腦會自動建新竹託運單、標籤機印標籤，這裡會顯示運單號碼。</div>
     <input id="hn" placeholder="收件人姓名" value="${keep('hn')}" style="width:100%;margin-top:6px">
     <input id="ht" placeholder="電話 09xxxxxxxx" inputmode="tel" value="${keep('ht')}" style="width:100%;margin-top:6px">
@@ -425,6 +426,7 @@ function hctCard(r) {
           <button class="btn sm" onclick="hctRe('${esc(j.key)}','${esc(j.name)}')">補印</button>` : `<span class="tag">${esc(j.status || '')}</span>`}</div>`).join('')
       || '<div class="muted">最近 3 天沒有新竹託運單</div>'}</div></div>`;
 }
+function rHct() { $('v-hct').innerHTML = hctCard(D.recent || {}); }
 function hctNew() {
   const name = $('hn').value.trim(), tel = $('ht').value.trim(), addr = $('ha').value.trim(), qty = +$('hq').value || 1, memo = $('hm').value.trim();
   if (!name || !tel || !addr) return toast('請填姓名、電話、地址');
@@ -506,10 +508,10 @@ function hardReload() {
   });
 })();
 
-/* ---------- 左右滑動換頁（跟 iPhone 原生一樣：頁面跟著手指走，放開後彈過去）：狀態 ⇄ 庫存 ⇄ 補印 ⇄ 官網 ---------- */
+/* ---------- 左右滑動換頁（跟 iPhone 原生一樣：頁面跟著手指走，放開後彈過去）：首頁 ⇄ 庫存 ⇄ 補印 ⇄ 官網 ⇄ 新竹物流 ---------- */
 (function () {
-  const ORDER = ['status', 'inv', 'print', 'woo'];
-  const RENDER = {status: () => rStatus(), inv: () => rInv(), print: () => rPrint(), woo: () => rWoo()};
+  const ORDER = ['status', 'inv', 'print', 'woo', 'hct'];
+  const RENDER = {status: () => rStatus(), inv: () => rInv(), print: () => rPrint(), woo: () => rWoo(), hct: () => rHct()};
   const EASE = 'transform .32s cubic-bezier(.22,.9,.25,1)';
   let sx = null, sy = 0, st = 0, dx = 0, lock = null, nb = null, nbDir = 0, W = 0, lastX = 0, lastT = 0, vel = 0;
   const sec = v => $('v-' + v);
