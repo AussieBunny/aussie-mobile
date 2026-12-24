@@ -242,7 +242,7 @@ function rStatus() {
 
     <p class="muted" style="margin:10px 0 4px">⏰ ${esc(s.auto || '')}</p>
     ${s.auto_last ? `<p class="muted" style="margin:0 0 4px">最近一次：${esc(String(s.auto_last).slice(0, 160))}</p>` : ''}
-    <p class="muted" style="margin:0">Wing：${w.on === false ? '未使用' : w.ok ? '正常' : '⚠ ' + esc(w.msg || '未登入')}　蝦皮：${esc(sh.login || '—')}${sh.last_run ? '（' + esc(sh.last_run) + ' ' + esc(sh.last_result || '') + '）' : ''}</p>
+    <p class="muted" style="margin:0">Wing：${w.on === false ? '未使用' : w.ok ? '正常' : w.ok === null ? '🌙 ' + esc(w.msg || '準備中') : '⚠ ' + esc(w.msg || '未登入')}　蝦皮：${esc(sh.login || '—')}${sh.last_run ? '（' + esc(sh.last_run) + ' ' + esc(sh.last_result || '') + '）' : ''}</p>
     ${s.running || s.busy ? `<p style="margin:8px 0 0"><b class="warn">● 執行中</b> ${esc(pr.text || s.job || '')} ${pr.pct != null ? pr.pct + '%' : ''}</p>` : ''}
     <button class="btn pri full" style="margin-top:12px" onclick="runNow()">▶ 讓台灣出貨電腦立即執行（酷澎＋蝦皮）</button>
   </div>
