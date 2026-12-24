@@ -424,8 +424,8 @@ function hctCard(r) {
     <div class="list" style="margin-top:10px">${jobs.map(j => `<div class="row"><div class="grow"><b>${esc(j.name)}</b>
         <div class="muted">${esc(j.at || '')}　${esc(j.src || '')} ${esc(j.order || '')}</div></div>
         ${j.voided ? `<s class="muted">${esc(j.no)}</s> <span class="tag failed">已作廢</span>`
-          : j.no ? `<b style="font-size:17px;letter-spacing:1px" onclick="cp('${esc(j.no)}')">${esc(j.no)}</b></div>
-          <div class="row" style="justify-content:flex-end;margin:-2px 0 6px"><button class="btn sm" onclick="hctRe('${esc(j.key)}','${esc(j.name)}')">補印</button>
+          : j.no ? `<a href="https://t.17track.net/zh-tw#nums=${esc(j.no)}&fc=190466" target="_blank" style="font-size:17px;letter-spacing:1px;font-weight:700">${esc(j.no)} 🔍</a></div>
+          <div class="row" style="justify-content:flex-end;margin:-2px 0 6px"><button class="btn sm" onclick="cp('${esc(j.no)}')">📋複製</button><button class="btn sm" onclick="hctRe('${esc(j.key)}','${esc(j.name)}')">補印</button>
           <button class="btn sm" style="color:#c0392b" onclick="hctVoid('${esc(j.key)}','${esc(j.name)}','${esc(j.no)}')">作廢</button>`
           : `<span class="tag">${esc(j.status || '')}</span>`}</div>`).join('')
       || '<div class="muted">最近 3 天沒有新竹託運單</div>'}</div></div>`;
