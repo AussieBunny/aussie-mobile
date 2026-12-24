@@ -347,9 +347,38 @@ function reprint(plat, id, num, part) {
 }
 
 /* ---------- 官網 ---------- */
+let JPTAB = 'today';
+function jpCard(r) {
+  const j = r.jetpack;
+  if (!j) return r.jetpack_err ? `<div class="card"><h2>網站流量（Jetpack）</h2><p class="muted" style="margin:0">${esc(r.jetpack_err)}</p></div>` : '';
+  const days = j.days || [], t = days[days.length - 1] || {}, y = days[days.length - 2] || {};
+  const sumV = days.reduce((a, d) => a + (d.views || 0), 0), sumU = days.reduce((a, d) => a + (d.visitors || 0), 0);
+  const mx = Math.max(1, ...days.map(d => d.views || 0));
+  const diff = (a, b) => b == null ? '' : a === b ? '<span class="muted" style="font-size:13px">跟昨天一樣</span>'
+    : `<span class="${a > b ? 'ok' : 'low'}" style="font-size:13px">${a > b ? '▲' : '▼'} 比昨天${a > b ? '多' : '少'} ${Math.abs(a - b)}</span>`;
+  const bars = days.map(d => `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:3px">
+      <div style="height:110px;width:100%;display:flex;align-items:flex-end;justify-content:center;position:relative">
+        <div style="width:70%;height:${Math.round((d.views || 0) / mx * 100)}%;background:#7ea6f6;border-radius:4px 4px 0 0;position:absolute;bottom:0"></div>
+        <div style="width:44%;height:${Math.round((d.visitors || 0) / mx * 100)}%;background:#1e3a8a;border-radius:3px 3px 0 0;position:absolute;bottom:0"></div>
+      </div>
+      <div style="font-size:11px;color:var(--mute)">${esc(String(d.date || '').slice(5).replace('-', '/'))}</div>
+      <div style="font-size:11px">${d.views || 0}/${d.visitors || 0}</div></div>`).join('');
+  const list = JPTAB === 'today' ? j.top_today : JPTAB === 'week' ? j.top_week : j.ref_today;
+  return `<div class="card"><h2>網站流量（Jetpack）</h2>
+    <div class="chips">
+      <div class="chip"><span>今天 閱讀次數</span><b class="big">${t.views ?? 0}</b> ${diff(t.views || 0, y.views)}</div>
+      <div class="chip"><span>今天 訪客人數</span><b class="big">${t.visitors ?? 0}</b> ${diff(t.visitors || 0, y.visitors)}</div>
+    </div>
+    <p class="muted" style="margin:8px 0 6px">最近 7 天：閱讀 ${sumV} 次、訪客 ${sumU} 人　<span style="color:#7ea6f6">■</span>閱讀 <span style="color:#1e3a8a">■</span>訪客</p>
+    <div style="display:flex;gap:4px">${bars}</div>
+    <div class="seg" style="margin-top:12px">${[['today', '今天熱門'], ['week', '7 天熱門'], ['ref', '今天來源']].map(([k, n]) =>
+      `<button class="${JPTAB === k ? 'on' : ''}" onclick="JPTAB='${k}';rWoo()">${n}</button>`).join('')}</div>
+    <div class="list">${(list || []).map(x => `<div class="row"><div class="grow">${esc(x.title || x.name || '')}</div><b>${x.views}</b></div>`).join('') || '<div class="muted">還沒有資料</div>'}</div>
+    <p class="muted" style="margin:6px 0 0;font-size:12px">${esc(j.at || '')} 更新（每 10 分鐘）</p></div>`;
+}
 function rWoo() {
   const r = D.recent || {}, rows = r.woo || [], done = r.woo_done || [];
-  $('v-woo').innerHTML = (r.woo_err ? `<div class="card low">⚠ ${esc(r.woo_err)}</div>` : '') + `
+  $('v-woo').innerHTML = jpCard(r) + (r.woo_err ? `<div class="card low">⚠ ${esc(r.woo_err)}</div>` : '') + `
   <div class="card"><h2>處理中（${rows.length}）</h2><div class="list">${rows.map(wooRow).join('') || '<div class="muted">沒有處理中的官網訂單</div>'}</div></div>
   <div class="card"><h2>今天已完成（${done.length}）</h2><div class="list">${done.map(wooRow).join('') || '<div class="muted">沒有</div>'}</div></div>
   <p class="muted">清單每分鐘由出貨電腦更新（${esc(r.at || '—')}）。</p>`;
