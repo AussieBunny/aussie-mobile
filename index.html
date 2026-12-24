@@ -150,7 +150,7 @@ function start() {
     sessionStorage.removeItem('ab_view');
     if (st) { PTAB = st.p || PTAB; PALL = !!st.a; LOGTAB = st.l || LOGTAB; INVQ = st.q || ''; if (st.v && st.v !== 'status') go(st.v); }
   } catch (e) {}
-  refresh(); setInterval(() => { if (!document.hidden) refresh(); }, 30000);
+  refresh(); setInterval(() => { const a = document.activeElement; if (!document.hidden && !(a && /^(INPUT|TEXTAREA)$/.test(a.tagName))) refresh(); }, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 }
 function go(v) {
@@ -192,7 +192,7 @@ function render() {
 }
 
 /* ---------- 送指令給出貨電腦 ---------- */
-const CMD_NAME = {run_now: '立即執行', reprint: '補印', inv: '庫存', woo_tracking: '官網運單號碼', woo_ship: '官網出貨', woo_invoice: '官網發票'};
+const CMD_NAME = {run_now: '立即執行', reprint: '補印', inv: '庫存', woo_tracking: '官網運單號碼', woo_ship: '官網出貨', woo_invoice: '官網發票', hct_ship: '新竹出貨', hct_manual: '新竹託運單', hct_reprint: '補印新竹標籤'};
 async function send(cmd, args, label) {
   const {data, error} = await sb.from('mobile_cmds').insert({cmd, args}).select('id').single();
   if (error) { toast('送出失敗：' + error.message); return; }
@@ -377,7 +377,7 @@ function jpCard(r) {
     <p class="muted" style="margin:6px 0 0;font-size:12px">${esc(j.at || '')} 更新（每 10 分鐘）</p></div>`;
 }
 // 官網頁的區塊可以用 ▲▼ 調整順序（記在這支手機上）
-const WOO_DEFAULT = ['pending', 'done', 'jetpack'];
+const WOO_DEFAULT = ['pending', 'hct', 'done', 'jetpack'];
 function wooOrder() {
   let o = [];
   try { o = JSON.parse(LS.get('ab_woo_order') || '[]'); } catch (e) {}
@@ -401,10 +401,43 @@ function rWoo() {
   const blocks = {
     jetpack: jpCard(r).replace('<h2>網站流量（Jetpack）</h2>', `<h2>網站流量（Jetpack）${moveBtns('jetpack')}</h2>`),
     pending: `<div class="card"><h2>處理中（${rows.length}）${moveBtns('pending')}</h2><div class="list">${rows.map(wooRow).join('') || '<div class="muted">沒有處理中的官網訂單</div>'}</div></div>`,
+    hct: hctCard(r),
     done: `<div class="card"><h2>今天已完成（${done.length}）${moveBtns('done')}</h2><div class="list">${done.map(wooRow).join('') || '<div class="muted">沒有</div>'}</div></div>`,
   };
   $('v-woo').innerHTML = (r.woo_err ? `<div class="card low">⚠ ${esc(r.woo_err)}</div>` : '') +
     wooOrder().map(k => blocks[k] || '').join('') + `<p class="muted">清單每分鐘由出貨電腦更新（${esc(r.at || '—')}）。</p>`;
+}
+function hctCard(r) {
+  const keep = id => esc(($(id) || {}).value || '');
+  const jobs = r.hct || [];
+  const login = r.hct_login === false ? '<div class="warn">新竹後台還沒登入：請在台灣出貨電腦的新竹視窗輸入驗證碼登入</div>' : '';
+  return `<div class="card"><h2>新竹託運單${moveBtns('hct')}</h2>${login}
+    <div class="muted">填好按「建立並列印」，台灣出貨電腦會自動建新竹託運單、標籤機印標籤，這裡會顯示運單號碼。</div>
+    <input id="hn" placeholder="收件人姓名" value="${keep('hn')}" style="width:100%;margin-top:6px">
+    <input id="ht" placeholder="電話 09xxxxxxxx" inputmode="tel" value="${keep('ht')}" style="width:100%;margin-top:6px">
+    <input id="ha" placeholder="地址（含縣市）" value="${keep('ha')}" style="width:100%;margin-top:6px">
+    <div class="row" style="margin-top:6px"><input id="hq" inputmode="numeric" value="${keep('hq') || 1}" style="width:60px"><span class="muted">件</span>
+      <input id="hm" placeholder="備註（可不填）" value="${keep('hm')}" class="grow"></div>
+    <div class="row" style="margin-top:8px"><button class="btn pri" onclick="hctNew()">建立並列印</button></div>
+    <div class="list" style="margin-top:10px">${jobs.map(j => `<div class="row"><div class="grow"><b>${esc(j.name)}</b>
+        <div class="muted">${esc(j.at || '')}　${esc(j.src || '')} ${esc(j.order || '')}</div></div>
+        ${j.no ? `<b style="font-size:17px;letter-spacing:1px" onclick="cp('${esc(j.no)}')">${esc(j.no)}</b>
+          <button class="btn sm" onclick="hctRe('${esc(j.key)}','${esc(j.name)}')">補印</button>` : `<span class="tag">${esc(j.status || '')}</span>`}</div>`).join('')
+      || '<div class="muted">最近 3 天沒有新竹託運單</div>'}</div></div>`;
+}
+function hctNew() {
+  const name = $('hn').value.trim(), tel = $('ht').value.trim(), addr = $('ha').value.trim(), qty = +$('hq').value || 1, memo = $('hm').value.trim();
+  if (!name || !tel || !addr) return toast('請填姓名、電話、地址');
+  if (!confirm(`建立新竹託運單（會計費）並印標籤？\n${name}　${tel}\n${addr}\n件數 ${qty}`)) return;
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  const key = `m:${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+  send('hct_manual', {key, name, tel, addr, qty, memo}, `新竹託運單 ${name}`);
+  ['hn', 'ht', 'ha', 'hm'].forEach(i => $(i).value = ''); $('hq').value = 1;
+}
+function hctRe(key, name) { if (confirm(`補印 ${name} 的新竹標籤？`)) send('hct_reprint', {key}, `補印新竹標籤 ${name}`); }
+function hctShip(id, num) {
+  if (!confirm(`官網 #${num} 用新竹物流出貨？\n\n台灣出貨電腦會：建立新竹託運單（會計費）→ 印標籤 → 印明細 → 開立並印發票 → 運單號碼寫回網站（改成「已完成」，寄出貨通知和貨況連結給客人）。`)) return;
+  send('hct_ship', {ids: [id]}, `官網 #${num} 新竹出貨`);
 }
 function wooRow(o) {
   const sh = o.ship || {};
@@ -420,7 +453,7 @@ function wooRow(o) {
     </div>
     <div class="row" style="margin-top:8px">
       ${o.completed ? `<button class="btn sm" onclick="wooInv(${o.id},'${esc(o.number)}',${o.invoice ? 'true' : 'false'})">${o.invoice ? '補印發票' : '開立／列印發票'}</button>`
-        : `<button class="btn sm pri" onclick="wooShip(${o.id},'${esc(o.number)}')">出貨（明細＋發票＋完成）</button>`}
+        : `${o.tracking ? '' : `<button class="btn sm pri" onclick="hctShip(${o.id},'${esc(o.number)}')">🚚 新竹出貨</button>`}<button class="btn sm" onclick="wooShip(${o.id},'${esc(o.number)}')">出貨（明細＋發票＋完成）</button>`}
     </div>
     ${o.tracking ? '' : `<div class="row" style="margin-top:8px"><input id="tk${o.id}" inputmode="numeric" placeholder="新竹運單號碼"><button class="btn sm pri" onclick="wooTrack(${o.id},'${esc(o.number)}')">儲存</button></div>`}
   </div>`;
