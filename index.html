@@ -376,12 +376,35 @@ function jpCard(r) {
     <div class="list">${(list || []).map(x => `<div class="row"><div class="grow">${esc(x.title || x.name || '')}</div><b>${x.views}</b></div>`).join('') || '<div class="muted">還沒有資料</div>'}</div>
     <p class="muted" style="margin:6px 0 0;font-size:12px">${esc(j.at || '')} 更新（每 10 分鐘）</p></div>`;
 }
+// 官網頁的區塊可以用 ▲▼ 調整順序（記在這支手機上）
+const WOO_DEFAULT = ['pending', 'done', 'jetpack'];
+function wooOrder() {
+  let o = [];
+  try { o = JSON.parse(LS.get('ab_woo_order') || '[]'); } catch (e) {}
+  o = o.filter(k => WOO_DEFAULT.includes(k));
+  WOO_DEFAULT.forEach(k => { if (!o.includes(k)) o.push(k); });
+  return o;
+}
+function wooMove(k, d) {
+  const o = wooOrder(), i = o.indexOf(k), j = i + d;
+  if (j < 0 || j >= o.length) return;
+  [o[i], o[j]] = [o[j], o[i]];
+  LS.set('ab_woo_order', JSON.stringify(o)); rWoo();
+}
+function moveBtns(k) {
+  const o = wooOrder(), i = o.indexOf(k);
+  const b = (d, t, dis) => `<button class="btn sm" style="padding:3px 9px;margin-left:4px" ${dis ? 'disabled' : ''} onclick="wooMove('${k}',${d})">${t}</button>`;
+  return `<span style="float:right;margin-top:-4px">${b(-1, '▲', i === 0)}${b(1, '▼', i === o.length - 1)}</span>`;
+}
 function rWoo() {
   const r = D.recent || {}, rows = r.woo || [], done = r.woo_done || [];
-  $('v-woo').innerHTML = jpCard(r) + (r.woo_err ? `<div class="card low">⚠ ${esc(r.woo_err)}</div>` : '') + `
-  <div class="card"><h2>處理中（${rows.length}）</h2><div class="list">${rows.map(wooRow).join('') || '<div class="muted">沒有處理中的官網訂單</div>'}</div></div>
-  <div class="card"><h2>今天已完成（${done.length}）</h2><div class="list">${done.map(wooRow).join('') || '<div class="muted">沒有</div>'}</div></div>
-  <p class="muted">清單每分鐘由出貨電腦更新（${esc(r.at || '—')}）。</p>`;
+  const blocks = {
+    jetpack: jpCard(r).replace('<h2>網站流量（Jetpack）</h2>', `<h2>網站流量（Jetpack）${moveBtns('jetpack')}</h2>`),
+    pending: `<div class="card"><h2>處理中（${rows.length}）${moveBtns('pending')}</h2><div class="list">${rows.map(wooRow).join('') || '<div class="muted">沒有處理中的官網訂單</div>'}</div></div>`,
+    done: `<div class="card"><h2>今天已完成（${done.length}）${moveBtns('done')}</h2><div class="list">${done.map(wooRow).join('') || '<div class="muted">沒有</div>'}</div></div>`,
+  };
+  $('v-woo').innerHTML = (r.woo_err ? `<div class="card low">⚠ ${esc(r.woo_err)}</div>` : '') +
+    wooOrder().map(k => blocks[k] || '').join('') + `<p class="muted">清單每分鐘由出貨電腦更新（${esc(r.at || '—')}）。</p>`;
 }
 function wooRow(o) {
   const sh = o.ship || {};
