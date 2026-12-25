@@ -33,6 +33,8 @@ nav button.on{color:var(--brand);font-weight:700}
 .muted{color:var(--mute);font-size:13px}
 .big{font-size:26px;font-weight:700}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
+.hsec{border:2px dashed #94a3b8;border-radius:14px;padding:6px;margin:0 0 12px}.hsec .card{margin-bottom:0}
+.hmv{display:flex;align-items:center;gap:6px;padding:2px 4px 8px}
 .chip{flex:1;min-width:90px;background:#eef6f4;border-radius:10px;padding:8px 10px}
 .chip.red{background:#fde8e6;color:var(--red)}.chip.amber{background:#fdf3e1;color:var(--amber)}
 .cnt{width:100%;border-collapse:collapse;text-align:center}.cnt th{font-size:13px;color:var(--mute);font-weight:600;padding:2px 0 6px}.cnt td{font-size:28px;font-weight:700;padding:6px 0;border-top:1px solid var(--line)}.cnt td:first-child{font-size:17px;text-align:left;color:var(--side)}
@@ -220,6 +222,26 @@ function cmdList() {
     ${c.result ? `<div class="muted">${esc(c.result)}</div>` : ''}</div>`).join('') + '</div>';
 }
 
+/* ---------- 首頁排序（存在這支手機） ---------- */
+const HOME_KEYS = ['main', 'carrier', 'alerts', 'cmds', 'logs'];
+const HOME_NAMES = {main: '訂單數量', carrier: '今天各物流件數', alerts: '需要注意', cmds: '手機送出的指令', logs: '紀錄'};
+let HEDIT = false;
+function homeOrder() {
+  let o = [];
+  try { o = JSON.parse(LS.get('home_order') || '[]'); } catch (e) {}
+  o = o.filter(k => HOME_KEYS.includes(k));
+  return o.concat(HOME_KEYS.filter(k => !o.includes(k)));
+}
+let HVIS = [];
+function moveHome(k, d) {
+  const o = homeOrder(), v = HVIS.slice(), i = v.indexOf(k), j = i + d;
+  if (i < 0 || j < 0 || j >= v.length) return;
+  const a = o.indexOf(v[i]), b = o.indexOf(v[j]);   // 只跟看得到的卡片交換位置
+  [o[a], o[b]] = [o[b], o[a]];
+  LS.set('home_order', JSON.stringify(o));
+  rStatus();
+}
+
 /* ---------- 物流件數 ---------- */
 function carrierName(x) {
   const t = String(x || '').replace(/\s*\(\d+\)\s*$/, '').trim();
@@ -287,7 +309,8 @@ function rStatus() {
   const spPend = (spBase || 0) + pkNew;
   const alerts = (s.alerts || []).map(x => `<div class="alert"><b>${esc(x.title || '')}</b>${x.hint ? `<div class="muted">${esc(x.hint)}</div>` : ''}</div>`).join('');
   const logs = (s.logs || {})[LOGTAB] || [];
-  $('v-status').innerHTML = `
+  const SEC = {};
+  SEC.main = `
   <div class="card">
     <table class="cnt"><tr><th></th><th>待出貨</th><th>今天已出貨</th></tr>
       ${[['酷澎', cp.open, cp.done_today, 'coupang'], ['蝦皮', spPend, cnt.shopee_done, 'shopee'], ['官網', (r.woo || []).length, r.woo_done_today ?? (r.woo_done || []).filter(o => o.today).length, 'woo']].map(([n, a, b, k]) =>
@@ -300,16 +323,23 @@ function rStatus() {
     <p class="muted" style="margin:0">Wing：${w.on === false ? '未使用' : w.ok ? '正常' : w.ok === null ? '🌙 ' + esc(w.msg || '準備中') : '⚠ ' + esc(w.msg || '未登入')}　蝦皮：${esc(sh.login || '—')}${sh.last_run ? '（' + esc(sh.last_run) + ' ' + esc(sh.last_result || '') + '）' : ''}</p>
     ${s.running || s.busy ? `<p style="margin:8px 0 0"><b class="warn">● 執行中</b> ${esc(pr.text || s.job || '')} ${pr.pct != null ? pr.pct + '%' : ''}</p>` : ''}
     <button class="btn pri full" style="margin-top:12px" onclick="runNow()">▶ 讓台灣出貨電腦立即執行（酷澎＋蝦皮）</button>
-  </div>
-  ${carrierCard(r, pkNew ? (pk.chips || []) : [], pkAt)}
-  ${alerts ? `<div class="card"><h2>⚠ 需要注意</h2>${alerts}</div>` : ''}
-  ${cmdList()}
-  <div class="card"><h2>紀錄</h2>
+  </div>`;
+  SEC.carrier = carrierCard(r, pkNew ? (pk.chips || []) : [], pkAt);
+  SEC.alerts = alerts ? `<div class="card"><h2>⚠ 需要注意</h2>${alerts}</div>` : '';
+  SEC.cmds = cmdList();
+  SEC.logs = `<div class="card"><h2>紀錄</h2>
     <div class="seg">${[['schedule', '排程'], ['shopee', '蝦皮'], ['coupang', '酷澎'], ['workbench', '工作台']].map(([k, t]) =>
       `<button class="${LOGTAB === k ? 'on' : ''}" onclick="LOGTAB='${k}';rStatus()">${t}</button>`).join('')}</div>
     <div class="log" id="logbox">${logs.slice(-150).reverse().map(l => `<div class="${/⚠|失敗|錯誤|Error/.test(l) ? 'w' : ''}">${esc(l)}</div>`).join('') || '（沒有紀錄）'}</div>
     <p class="muted" style="margin:8px 0 0">出貨電腦回報時間：${esc(s.at || '')}（${esc(s.device || '')}）　<a href="#" onclick="logout();return false">登出</a></p>
   </div>`;
+  HVIS = homeOrder().filter(k => SEC[k]);
+  $('v-status').innerHTML = HVIS.map((k, i, arr) => HEDIT
+    ? `<div class="hsec"><div class="hmv"><b>${HOME_NAMES[k]}</b><span class="grow"></span>
+        <button class="btn sm" ${i ? '' : 'disabled'} onclick="moveHome('${k}',-1)">▲ 上移</button>
+        <button class="btn sm" ${i < arr.length - 1 ? '' : 'disabled'} onclick="moveHome('${k}',1)">▼ 下移</button></div>${SEC[k]}</div>`
+    : SEC[k]).join('') +
+    `<button class="btn full" style="margin:0 0 14px;background:#fff;border:1px solid var(--line)" onclick="HEDIT=!HEDIT;rStatus()">${HEDIT ? '✓ 完成排序' : '↕ 調整首頁順序'}</button>`;
   const lb = $('logbox'); if (lb) lb.scrollTop = 0;      // 最新的在最上面
 }
 function runNow() {
@@ -376,8 +406,10 @@ function rPrint() {
   const tday = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);       // 台灣的今天
   // 今天的出貨訂單＝今天印出的，或還沒印（處理中）的；官網＝處理中＋今天已完成
   const isToday = o => PTAB === 'woo' ? (o.status !== 'completed' || !!o.today) : !o.printed_at ? (PTAB === 'woo' || o.status === 'pending' || !o.printed) : String(o.printed_at).startsWith(tday);
-  const src = PALL ? all : all.filter(isToday);
-  const hidden = all.length - src.length;
+  // 酷澎：只列出已經印過標籤＋明細（已出貨）的訂單，才是補印的對象
+  const base = PTAB === 'coupang' ? all.filter(o => o.printed) : all;
+  const src = PALL ? base : base.filter(o => PTAB === 'coupang' ? String(o.printed_at || '').startsWith(tday) : isToday(o));
+  const hidden = base.length - src.length;
   const ST = {pending: '處理中', done: '已印', ACCEPT: '付款完成', INSTRUCT: '準備中', DEPARTURE: '已出貨', DELIVERING: '配送中', FINAL_DELIVERY: '已送達', processing: '處理中', completed: '已完成'};
   $('v-print').innerHTML = `
   <button class="btn full" style="margin:0 0 10px;background:#fff;border:1px solid var(--line)" onclick="go('status')">← 回首頁</button>
