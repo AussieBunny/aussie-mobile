@@ -309,7 +309,13 @@ function rStatus() {
   const pk = sh.peek, pkAt = pk && pk.at ? pk.at.slice(5).replace('-', '/') : '';
   const pkNew = pk && pk.toship != null && (!sh.last_run || pkAt > sh.last_run) ? pk.toship : 0;
   const spPend = (spBase || 0) + pkNew;
-  const alerts = (s.alerts || []).map(x => `<div class="alert"><b>${esc(x.title || '')}</b>${x.hint ? `<div class="muted">${esc(x.hint)}</div>` : ''}</div>`).join('');
+  // 警告：直接顯示完整內容（不用再去紀錄裡找）
+  const alerts = (s.alerts || []).map(x => {
+    const raw = String(x.raw || '').replace(/^⚠\s*/, '').trim();
+    const hint = x.hint && !(raw && /下方紀錄/.test(x.hint)) ? `<div class="muted">👉 ${esc(x.hint)}</div>` : '';
+    return `<div class="alert"><b>${esc(x.src ? x.src + '：' : '')}${esc(x.title || '')}</b>${x.time ? ` <span class="muted">${esc(x.time)}</span>` : ''}
+      ${raw ? `<div style="margin-top:4px;white-space:pre-wrap;word-break:break-all">${esc(raw.slice(0, 600))}</div>` : ''}${hint}</div>`;
+  }).join('');
   const logs = (s.logs || {})[LOGTAB] || [];
   const SEC = {};
   SEC.main = `
