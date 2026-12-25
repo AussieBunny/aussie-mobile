@@ -220,6 +220,59 @@ function cmdList() {
     ${c.result ? `<div class="muted">${esc(c.result)}</div>` : ''}</div>`).join('') + '</div>';
 }
 
+/* ---------- 物流件數 ---------- */
+function carrierName(x) {
+  const t = String(x || '').replace(/\s*\(\d+\)\s*$/, '').trim();
+  if (!t) return '（未標示物流）';
+  if (/新竹|HCT/i.test(t)) return '新竹物流';
+  if (/店到店/.test(t)) return /隔日/.test(t) ? '蝦皮店到店（隔日到貨）' : '蝦皮店到店';
+  if (/7-?11|7-?ELEVEN|統一超商/i.test(t)) return '7-11';
+  if (/全家/.test(t)) return '全家';
+  if (/萊爾富/.test(t)) return '萊爾富';
+  if (/OK/i.test(t)) return 'OK 超商';
+  if (/黑貓|宅急便/.test(t)) return '黑貓宅急便';
+  if (/郵局|郵政/.test(t)) return '中華郵政';
+  if (/嘉里|大榮/.test(t)) return '嘉里大榮';
+  return t;
+}
+function carrierCounts(r, pkChips) {
+  const tday = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
+  const m = {};
+  const add = (name, plat, done, n = 1) => {
+    const k = carrierName(name);
+    const e = m[k] || (m[k] = {n: 0, todo: 0, by: {}});
+    e.n += n; if (!done) e.todo += n; e.by[plat] = (e.by[plat] || 0) + n;
+  };
+  for (const o of r.coupang || []) {
+    const printedToday = String(o.printed_at || '').startsWith(tday);
+    if (printedToday) add(o.delivery, '酷澎', true);
+    else if (!o.printed && ['ACCEPT', 'INSTRUCT'].includes(o.status)) add(o.delivery, '酷澎', false);
+  }
+  for (const o of r.shopee || []) {
+    if (o.status === 'pending') add(o.delivery, '蝦皮', false);
+    else if (String(o.printed_at || '').startsWith(tday)) add(o.delivery, '蝦皮', true);
+  }
+  for (const c of pkChips || []) {           // 蝦皮「待出貨」還沒安排出貨的（每 10 分鐘查一次）
+    const mm = String(c).match(/^(.+?)\s*\((\d+)\)\s*$/);
+    if (mm) add(mm[1], '蝦皮', false, +mm[2]);
+  }
+  for (const o of (r.woo || []).concat(r.woo_done || [])) {
+    if (o.status !== 'completed') add(o.delivery, '官網', false);
+    else if (o.today) add(o.delivery, '官網', true);
+  }
+  return Object.entries(m).sort((a, b) => b[1].n - a[1].n);
+}
+function carrierCard(r, pkChips, pkAt) {
+  const rows = carrierCounts(r, pkChips);
+  const total = rows.reduce((a, [, e]) => a + e.n, 0);
+  return `<div class="card"><h2>🚚 今天各物流件數 <span class="muted" style="font-weight:400">共 ${total} 件</span></h2>
+    ${rows.map(([k, e]) => `<div class="row" style="padding:8px 0;border-top:1px solid var(--line)">
+      <div class="grow"><b style="font-size:18px">${esc(k)}</b>
+        <div class="muted">${Object.entries(e.by).map(([p, n]) => esc(p) + ' ' + n).join('・')}${e.todo ? '　<span class="warn">還沒出貨 ' + e.todo + '</span>' : ''}</div></div>
+      <div style="font-size:26px;font-weight:800">${e.n}<span class="muted" style="font-size:14px;font-weight:400"> 件</span></div></div>`).join('') || '<div class="muted">今天還沒有要出貨的訂單</div>'}
+    <p class="muted" style="margin:8px 0 0">包含今天已印出和還沒出貨的訂單。${pkChips && pkChips.length ? '蝦皮還沒安排出貨的件數來自 ' + esc(pkAt || '') + ' 的查詢。' : ''}</p></div>`;
+}
+
 /* ---------- 狀態 ---------- */
 function rStatus() {
   const s = D.ship;
@@ -248,6 +301,7 @@ function rStatus() {
     ${s.running || s.busy ? `<p style="margin:8px 0 0"><b class="warn">● 執行中</b> ${esc(pr.text || s.job || '')} ${pr.pct != null ? pr.pct + '%' : ''}</p>` : ''}
     <button class="btn pri full" style="margin-top:12px" onclick="runNow()">▶ 讓台灣出貨電腦立即執行（酷澎＋蝦皮）</button>
   </div>
+  ${carrierCard(r, pkNew ? (pk.chips || []) : [], pkAt)}
   ${alerts ? `<div class="card"><h2>⚠ 需要注意</h2>${alerts}</div>` : ''}
   ${cmdList()}
   <div class="card"><h2>紀錄</h2>
@@ -334,8 +388,8 @@ function rPrint() {
     const st = PTAB === 'woo' ? (o.completed ? 'completed' : 'processing') : o.status;
     const items = PTAB === 'woo' ? (o.items || []).map(i => `${i.name} ×${i.qty}`).join('、') : o.items;
     const who = PTAB === 'woo' ? o.recipient : o.name;
-    return `<div><div class="row"><div class="grow"><b>${esc(who || '')}</b> <span class="tag">${esc(ST[st] || st || '')}</span>
-      <div class="muted">${esc(num)}　${PTAB === 'coupang' ? '下單 ' : ''}${esc(String(o.at || o.date || '').replace('T', ' '))}${o.delivery ? '　' + esc(o.delivery) : ''}${o.inv_no || o.invoice ? '　發票 ' + esc(o.inv_no || o.invoice) : ''}${o.printed_at ? '<br>印出：' + esc(o.printed_at) : ''}</div></div>
+    return `<div><div class="row"><div class="grow"><b>${esc(who || '')}</b> <span class="tag">${esc(ST[st] || st || '')}</span>${o.delivery ? ' <span class="tag" style="background:#e0f2fe;color:#075985">🚚 ' + esc(carrierName(o.delivery)) + '</span>' : ''}
+      <div class="muted">${esc(num)}　${PTAB === 'coupang' ? '下單 ' : ''}${esc(String(o.at || o.date || '').replace('T', ' '))}${o.inv_no || o.invoice ? '　發票 ' + esc(o.inv_no || o.invoice) : ''}${o.printed_at ? '<br>印出：' + esc(o.printed_at) : ''}</div></div>
 </div>
       <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">
         ${PTAB === 'woo' ? `<button class="btn sm" onclick="reprint('woo','${esc(id)}','${esc(num)}','detail')">補印明細</button>` : `
