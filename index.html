@@ -418,11 +418,13 @@ function hctCard(r) {
     <input id="hn" placeholder="收件人姓名" value="${keep('hn')}" style="width:100%;margin-top:6px">
     <input id="ht" placeholder="電話 09xxxxxxxx" inputmode="tel" value="${keep('ht')}" style="width:100%;margin-top:6px">
     <input id="ha" placeholder="地址（含縣市）" value="${keep('ha')}" style="width:100%;margin-top:6px">
+    <div class="muted" style="margin-top:8px">出貨商品（有選：多印一張明細並扣庫存；不選：只印標籤）</div>
+    <div id="hi">${hctItemsHtml()}</div>
     <div class="row" style="margin-top:6px"><input id="hq" inputmode="numeric" value="${keep('hq') || 1}" style="width:60px"><span class="muted">件</span>
       <input id="hm" placeholder="備註（可不填）" value="${keep('hm')}" class="grow"></div>
     <div class="row" style="margin-top:8px"><button class="btn pri" onclick="hctNew()">建立並列印</button></div>
     <div class="list" style="margin-top:10px">${jobs.map(j => `<div class="row"><div class="grow"><b>${esc(j.name)}</b>
-        <div class="muted">${esc(j.at || '')}　${esc(j.src || '')} ${esc(j.order || '')}</div></div>
+        <div class="muted">${esc(j.at || '')}　${esc(j.src || '')} ${esc(j.order || '')}</div>${j.items ? `<div class="muted">📦 ${esc(j.items)}</div>` : ''}</div>
         ${j.voided ? `<s class="muted">${esc(j.no)}</s> <span class="tag failed">已作廢</span>`
           : j.no ? `<a href="http://cagweb01.hct.com.tw/pls/hctweb/C_PIKAM020AS?pACT=C_POKAM31&pINVOICE_NO=${esc(j.no)}" target="_blank" style="font-size:17px;letter-spacing:1px;font-weight:700">${esc(j.no)} 🔍</a></div>
           <div class="row" style="justify-content:flex-end;margin:-2px 0 6px"><button class="btn sm" onclick="cp('${esc(j.no)}')">📋複製</button><button class="btn sm" onclick="hctRe('${esc(j.key)}','${esc(j.name)}')">補印</button>
@@ -463,13 +465,27 @@ function hctFill(t) {
   const r = hctParse(t); $('hn').value = r.name || ''; $('ht').value = r.tel || ''; $('ha').value = r.addr || '';
 }
 function rHct() { $('v-hct').innerHTML = hctCard(D.recent || {}); }
+let HCTI = [];
+function hctItemsHtml() {
+  const opts = (D.items || []).filter(p => p.name).map(p => `<option value="${esc(p.code)}">${esc(p.code)}號 ${esc(p.name)}（${p.qty}）</option>`).join('');
+  return HCTI.map((it, i) => `<div class="row" style="margin-top:4px">
+      <select class="grow" onchange="HCTI[${i}].code=this.value" style="font-size:16px;min-width:0"><option value="">— 選商品 —</option>${opts.replace(`value="${esc(it.code)}"`, `value="${esc(it.code)}" selected`)}</select>
+      <input value="${it.qty}" inputmode="numeric" style="width:48px;font-size:16px" oninput="HCTI[${i}].qty=+this.value||1">
+      <button class="btn sm" onclick="HCTI.splice(${i},1);$('hi').innerHTML=hctItemsHtml()">✕</button></div>`).join('')
+    + `<button class="btn sm" style="margin-top:4px" onclick="HCTI.push({code:'',qty:1});$('hi').innerHTML=hctItemsHtml()">＋ 加商品</button>`;
+}
 function hctNew() {
   const name = $('hn').value.trim(), tel = $('ht').value.trim(), addr = $('ha').value.trim(), qty = +$('hq').value || 1, memo = $('hm').value.trim();
   if (!name || !tel || !addr) return toast('請填姓名、電話、地址');
-  if (!confirm(`建立新竹託運單（會計費）並印標籤？\n${name}　${tel}\n${addr}\n件數 ${qty}`)) return;
+  if (HCTI.some(i => !i.code)) return toast('有一行還沒選商品（不要的話按 ✕）');
+  const items = HCTI.map(i => ({code: i.code, qty: i.qty}));
+  const pn = c => ((D.items || []).find(p => p.code === c) || {}).name || '';
+  const il = items.length ? '\n\n商品（印明細＋扣庫存）：\n' + items.map(i => `${i.code}號 ${pn(i.code)} × ${i.qty}`).join('\n') : '\n\n（沒選商品：只印標籤）';
+  if (!confirm(`建立新竹託運單（會計費）並印標籤？\n${name}　${tel}\n${addr}\n件數 ${qty}${il}`)) return;
   const d = new Date(), p = n => String(n).padStart(2, '0');
   const key = `m:${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
-  send('hct_manual', {key, name, tel, addr, qty, memo}, `新竹託運單 ${name}`);
+  send('hct_manual', {key, name, tel, addr, qty, memo, items}, `新竹託運單 ${name}`);
+  HCTI = [];
   ['hp', 'hn', 'ht', 'ha', 'hm'].forEach(i => $(i).value = ''); $('hq').value = 1;
 }
 function hctVoid(key, name, no) {
