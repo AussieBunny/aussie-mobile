@@ -266,7 +266,8 @@ function lvl(it) { if ((it.qty || 0) <= 0) return 'low'; if (it.safety && it.qty
 function rInv() {
   const q = INVQ.trim().toLowerCase();
   const rows = D.items.filter(it => !q || (it.code + ' ' + (it.name || '')).toLowerCase().includes(q));
-  const low = D.items.filter(it => lvl(it) === 'warn').length;
+  const hidS = new Set(((D.recent || {}).inv_hidden) || []);
+  const low = D.items.filter(it => lvl(it) === 'warn' && !hidS.has(String(it.code))).length;
   $('v-inv').innerHTML = `
   <div class="card">
     <input id="invq" placeholder="搜尋編號或名稱" value="${esc(INVQ)}" oninput="INVQ=this.value;rInvList()">
@@ -275,13 +276,17 @@ function rInv() {
   <div class="card list" id="invlist"></div>`;
   rInvList();
 }
+let INVHID = false;
 function rInvList() {
   const q = INVQ.trim().toLowerCase();
-  const rows = D.items.filter(it => !q || (it.code + ' ' + (it.name || '')).toLowerCase().includes(q));
-  $('invlist').innerHTML = rows.map(it => `<div class="row" onclick="invSheet('${esc(it.code)}')">
+  const hid = new Set(((D.recent || {}).inv_hidden) || []);
+  const nh = D.items.filter(it => hid.has(String(it.code))).length;
+  const rows = D.items.filter(it => (INVHID ? hid.has(String(it.code)) : !hid.has(String(it.code))) && (!q || (it.code + ' ' + (it.name || '')).toLowerCase().includes(q)));
+  $('invlist').innerHTML = (rows.map(it => `<div class="row" onclick="invSheet('${esc(it.code)}')">
     <span class="code">${esc(it.code)}號</span><div class="grow">${esc(it.name || '')}
     <div class="muted">${it.safety ? '安全庫存 ' + it.safety : ''}${it.ordered ? '　已訂貨 ' + it.ordered : ''}${it.expiry ? '　到期 ' + esc(it.expiry) : ''}</div></div>
-    <div class="qty ${lvl(it)}">${it.qty ?? 0}</div></div>`).join('') || '<div class="muted">沒有符合的商品</div>';
+    <div class="qty ${lvl(it)}">${it.qty ?? 0}</div></div>`).join('') || '<div class="muted">沒有符合的商品</div>')
+    + (nh ? `<div class="row" style="justify-content:center"><button class="btn sm" onclick="INVHID=!INVHID;rInvList()">${INVHID ? '← 回到販售中的商品' : `看已隱藏（暫停販售）的商品 ${nh} 項`}</button></div>` : '');
 }
 async function invSheet(code) {
   const it = D.items.find(x => String(x.code) === String(code)); if (!it) return;
@@ -467,7 +472,8 @@ function hctFill(t) {
 function rHct() { $('v-hct').innerHTML = hctCard(D.recent || {}); }
 let HCTI = [];
 function hctItemsHtml() {
-  const opts = (D.items || []).filter(p => p.name).map(p => `<option value="${esc(p.code)}">${esc(p.code)}號 ${esc(p.name)}（${p.qty}）</option>`).join('');
+  const hid = new Set(((D.recent || {}).inv_hidden) || []);
+  const opts = (D.items || []).filter(p => p.name && !hid.has(String(p.code))).map(p => `<option value="${esc(p.code)}">${esc(p.code)}號 ${esc(p.name)}（${p.qty}）</option>`).join('');
   return HCTI.map((it, i) => `<div class="row" style="margin-top:4px">
       <select class="grow" onchange="HCTI[${i}].code=this.value" style="font-size:16px;min-width:0"><option value="">— 選商品 —</option>${opts.replace(`value="${esc(it.code)}"`, `value="${esc(it.code)}" selected`)}</select>
       <input value="${it.qty}" inputmode="numeric" style="width:48px;font-size:16px" oninput="HCTI[${i}].qty=+this.value||1">
