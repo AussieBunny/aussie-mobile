@@ -427,7 +427,7 @@ function hctCard(r) {
         <div class="muted">${esc(j.at || '')}　${esc(j.src || '')} ${esc(j.order || '')}</div>${j.items ? `<div class="muted">📦 ${esc(j.items)}</div>` : ''}</div>
         ${j.voided ? `<s class="muted">${esc(j.no)}</s> <span class="tag failed">已作廢</span>`
           : j.no ? `<a href="http://cagweb01.hct.com.tw/pls/hctweb/C_PIKAM020AS?pACT=C_POKAM31&pINVOICE_NO=${esc(j.no)}" target="_blank" style="font-size:17px;letter-spacing:1px;font-weight:700">${esc(j.no)} 🔍</a></div>
-          <div class="row" style="justify-content:flex-end;margin:-2px 0 6px"><button class="btn sm" onclick="cp('${esc(j.no)}')">📋複製</button><button class="btn sm" onclick="hctRe('${esc(j.key)}','${esc(j.name)}')">補印</button>
+          <div class="row" style="justify-content:flex-end;margin:-2px 0 6px"><button class="btn sm" onclick="cp('${esc(j.no)}')">📋複製</button>${j.items ? `<button class="btn sm" onclick="hctRe('${esc(j.key)}','${esc(j.name)}','both')">補印全部</button><button class="btn sm" onclick="hctRe('${esc(j.key)}','${esc(j.name)}','label')">運單</button><button class="btn sm" onclick="hctRe('${esc(j.key)}','${esc(j.name)}','detail')">明細</button>` : `<button class="btn sm" onclick="hctRe('${esc(j.key)}','${esc(j.name)}','label')">補印運單</button>`}
           <button class="btn sm" style="color:#c0392b" onclick="hctVoid('${esc(j.key)}','${esc(j.name)}','${esc(j.no)}')">作廢</button>`
           : `<span class="tag">${esc(j.status || '')}</span>`}</div>`).join('')
       || '<div class="muted">最近 3 天沒有新竹託運單</div>'}</div></div>`;
@@ -492,7 +492,10 @@ function hctVoid(key, name, no) {
   if (!confirm(`作廢這張新竹託運單？\n${name}　運單號碼 ${no}\n\n台灣出貨電腦會到新竹後台把這張刪除，標籤就不能用了（已經集貨的不能作廢）。`)) return;
   send('hct_void', {key}, `作廢新竹 ${name} ${no}`);
 }
-function hctRe(key, name) { if (confirm(`補印 ${name} 的新竹標籤？`)) send('hct_reprint', {key}, `補印新竹標籤 ${name}`); }
+function hctRe(key, name, part) {
+  const t = {both: '運單＋明細', label: '運單', detail: '明細'}[part || 'both'];
+  if (confirm(`補印 ${name} 的${t}？`)) send('hct_reprint', {key, part: part || 'both'}, `補印新竹${t} ${name}`);
+}
 function hctShip(id, num) {
   if (!confirm(`官網 #${num} 用新竹物流出貨？\n\n台灣出貨電腦會：建立新竹託運單（會計費）→ 印標籤 → 印明細 → 開立並印發票 → 運單號碼寫回網站（改成「已完成」，寄出貨通知和貨況查詢連結給客人）。`)) return;
   send('hct_ship', {ids: [id]}, `官網 #${num} 新竹出貨`);
