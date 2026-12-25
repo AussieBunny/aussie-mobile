@@ -410,7 +410,7 @@ function rWoo() {
     jetpack: jpCard(r).replace('<h2>網站流量（Jetpack）</h2>', `<h2>網站流量（Jetpack）${moveBtns('jetpack')}</h2>`),
     pending: `<div class="card"><h2>處理中（${rows.length}）${moveBtns('pending')}</h2><div class="list">${rows.map(wooRow).join('') || '<div class="muted">沒有處理中的官網訂單</div>'}</div></div>`,
     done: (() => {
-      const cat = o => !o.tracking ? 'noship' : (o.track && o.track.status === 'delivered' ? 'ok' : 'going');
+      const cat = o => !o.tracking ? 'noship' : (o.delivered ? 'ok' : 'going');
       const n = k => done.filter(o => cat(o) === k).length, list = WDF === 'all' ? done : done.filter(o => cat(o) === WDF);
       const b = (k, t) => `<button class="${WDF === k ? 'on' : ''}" onclick="WDF='${k}';rWoo()">${t}</button>`;
       return `<div class="card"><h2>近 14 天已完成（${done.length}）${moveBtns('done')}</h2>
@@ -524,7 +524,7 @@ function wooRow(o) {
       <button class="btn sm" data-c="${esc(sh.name || '')}" onclick="cp(this.dataset.c)">📋姓名</button>
       <button class="btn sm" data-c="${esc(sh.phone || '')}" onclick="cp(this.dataset.c)">📋電話</button>
       <button class="btn sm" data-c="${esc(((sh.postcode || '') + ' ' + (sh.address || '')).trim())}" onclick="cp(this.dataset.c)">📋地址</button>
-      ${o.invoice ? `<span class="tag done">發票 ${esc(o.invoice)}</span>` : ''}${o.tracking ? `<a class="tag done" style="text-decoration:none" href="http://cagweb01.hct.com.tw/pls/hctweb/C_PIKAM020AS?pACT=C_POKAM31&pINVOICE_NO=${encodeURIComponent(o.tracking)}" target="_blank">新竹 ${esc(o.tracking)} 🔍</a>${o.track ? `<span class="tag ${o.track.status === 'delivered' ? 'done' : ''}" style="${o.track.status === 'delivered' ? '' : 'background:#e0f2fe;color:#0369a1'}">${o.track.status === 'delivered' ? '✅ ' : ''}${esc(o.track.zh)}${o.track.date ? ' ' + esc(o.track.date.slice(5)) : ''}</span>` : ''}` : ''}${o.today === false && o.modified ? `<span class="muted" style="font-size:12px">${esc(o.modified.slice(5))} 完成</span>` : ''}
+      ${o.invoice ? `<span class="tag done">發票 ${esc(o.invoice)}</span>` : ''}${o.tracking ? `<a class="tag done" style="text-decoration:none" href="http://cagweb01.hct.com.tw/pls/hctweb/C_PIKAM020AS?pACT=C_POKAM31&pINVOICE_NO=${encodeURIComponent(o.tracking)}" target="_blank">新竹 ${esc(o.tracking)} 🔍</a>${o.delivered ? `<span class="tag done">✅ 已簽收 ${esc(o.delivered)}</span>` : '<span class="tag" style="background:#e0f2fe;color:#0369a1">未確認簽收</span>'}` : ''}${o.today === false && o.modified ? `<span class="muted" style="font-size:12px">${esc(o.modified.slice(5))} 完成</span>` : ''}
     </div>
     <div class="row" style="margin-top:8px">
       ${o.completed ? `<button class="btn sm" onclick="wooInv(${o.id},'${esc(o.number)}',${o.invoice ? 'true' : 'false'})">${o.invoice ? '補印發票' : '開立／列印發票'}</button>`
