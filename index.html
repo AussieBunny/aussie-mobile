@@ -41,6 +41,8 @@ nav button.on{color:var(--brand);font-weight:700}
 .btn.pri{background:var(--brand);color:#fff}.btn.red{background:var(--red);color:#fff}
 .btn.sm{padding:7px 10px;font-size:14px;border-radius:8px}
 .btn:disabled{opacity:.5}
+.trackbtn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:8px;padding:14px 12px;border-radius:12px;background:#0f766e;color:#fff;font-size:18px;font-weight:800;text-decoration:none;letter-spacing:.5px}
+.trackbtn small{font-weight:600;font-size:14px;opacity:.9}
 .full{width:100%}
 input,select,textarea{font:inherit;border:1px solid #cfd8d5;border-radius:10px;padding:11px 12px;width:100%;background:#fff}
 .seg{display:flex;background:#e6ecea;border-radius:10px;padding:3px;margin:0 0 10px}
@@ -439,7 +441,7 @@ function hctCard(r) {
     <div class="list" style="margin-top:10px">${jobs.map(j => `<div class="row"><div class="grow"><b>${esc(j.name)}</b>
         <div class="muted">${esc(j.at || '')}　${esc(j.src || '')} ${esc(j.order || '')}</div>${j.items ? `<div class="muted">📦 ${esc(j.items)}</div>` : ''}</div>
         ${j.voided ? `<s class="muted">${esc(j.no)}</s> <span class="tag failed">已作廢</span>`
-          : j.no ? `<a href="http://cagweb01.hct.com.tw/pls/hctweb/C_PIKAM020AS?pACT=C_POKAM31&pINVOICE_NO=${esc(j.no)}" target="_blank" style="font-size:17px;letter-spacing:1px;font-weight:700">${esc(j.no)} 🔍</a></div>
+          : j.no ? `<a class="trackbtn" style="width:auto;flex:0 0 auto;margin-top:0;flex-direction:column;gap:2px;padding:10px 14px" href="http://cagweb01.hct.com.tw/pls/hctweb/C_PIKAM020AS?pACT=C_POKAM31&pINVOICE_NO=${esc(j.no)}" target="_blank">🔍 查詢物流 <small>${esc(j.no)}</small></a></div>
           <div class="row" style="justify-content:flex-end;margin:-2px 0 6px"><button class="btn sm" onclick="cp('${esc(j.no)}')">📋複製</button>${j.items ? `<button class="btn sm" onclick="hctRe('${esc(j.key)}','${esc(j.name)}','both')">補印全部</button><button class="btn sm" onclick="hctRe('${esc(j.key)}','${esc(j.name)}','label')">運單</button><button class="btn sm" onclick="hctRe('${esc(j.key)}','${esc(j.name)}','detail')">明細</button>` : `<button class="btn sm" onclick="hctRe('${esc(j.key)}','${esc(j.name)}','label')">補印運單</button>`}
           <button class="btn sm" style="color:#c0392b" onclick="hctVoid('${esc(j.key)}','${esc(j.name)}','${esc(j.no)}')">作廢</button>`
           : `<span class="tag">${esc(j.status || '')}</span>`}</div>`).join('')
@@ -524,8 +526,9 @@ function wooRow(o) {
       <button class="btn sm" data-c="${esc(sh.name || '')}" onclick="cp(this.dataset.c)">📋姓名</button>
       <button class="btn sm" data-c="${esc(sh.phone || '')}" onclick="cp(this.dataset.c)">📋電話</button>
       <button class="btn sm" data-c="${esc(((sh.postcode || '') + ' ' + (sh.address || '')).trim())}" onclick="cp(this.dataset.c)">📋地址</button>
-      ${o.invoice ? `<span class="tag done">發票 ${esc(o.invoice)}</span>` : ''}${o.tracking ? `<a class="tag done" style="text-decoration:none" href="http://cagweb01.hct.com.tw/pls/hctweb/C_PIKAM020AS?pACT=C_POKAM31&pINVOICE_NO=${encodeURIComponent(o.tracking)}" target="_blank">新竹 ${esc(o.tracking)} 🔍</a>${o.delivered ? `<span class="tag done">✅ 已簽收 ${esc(o.delivered)}</span>` : '<span class="tag" style="background:#e0f2fe;color:#0369a1">未確認簽收</span>'}` : ''}${o.today === false && o.modified ? `<span class="muted" style="font-size:12px">${esc(o.modified.slice(5))} 完成</span>` : ''}
+      ${o.invoice ? `<span class="tag done">發票 ${esc(o.invoice)}</span>` : ''}${o.tracking ? `${o.delivered ? `<span class="tag done">✅ 已簽收 ${esc(o.delivered)}</span>` : '<span class="tag" style="background:#e0f2fe;color:#0369a1">未確認簽收</span>'}` : ''}${o.today === false && o.modified ? `<span class="muted" style="font-size:12px">${esc(o.modified.slice(5))} 完成</span>` : ''}
     </div>
+    ${o.tracking ? `<a class="trackbtn" href="http://cagweb01.hct.com.tw/pls/hctweb/C_PIKAM020AS?pACT=C_POKAM31&pINVOICE_NO=${encodeURIComponent(o.tracking)}" target="_blank">🔍 查詢物流 <small>新竹 ${esc(o.tracking)}</small></a>` : ''}
     <div class="row" style="margin-top:8px">
       ${o.completed ? `<button class="btn sm" onclick="wooInv(${o.id},'${esc(o.number)}',${o.invoice ? 'true' : 'false'})">${o.invoice ? '補印發票' : '開立／列印發票'}</button>`
         : `${o.tracking ? '' : `<button class="btn sm pri" onclick="hctShip(${o.id},'${esc(o.number)}')">🚚 新竹出貨</button>`}<button class="btn sm" onclick="wooShip(${o.id},'${esc(o.number)}')">出貨（明細＋發票＋完成）</button>`}
