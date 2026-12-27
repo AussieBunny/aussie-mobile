@@ -223,7 +223,7 @@ function cmdList() {
 }
 
 /* ---------- 首頁排序（存在這支手機） ---------- */
-const HOME_KEYS = ['main', 'pick', 'carrier', 'alerts', 'cmds', 'logs'];
+const HOME_KEYS = ['main', 'carrier', 'alerts', 'cmds', 'logs'];
 const HOME_NAMES = {main: '訂單數量', pick: '揀貨總表', carrier: '今天各物流件數', alerts: '需要注意', cmds: '手機送出的指令', logs: '紀錄'};
 function homeOrder() {
   let o = [];
@@ -334,7 +334,6 @@ function rStatus() {
     ${s.running || s.busy ? `<p style="margin:8px 0 0"><b class="warn">● 執行中</b> ${esc(pr.text || s.job || '')} ${pr.pct != null ? pr.pct + '%' : ''}</p>` : ''}
     <button class="btn pri full" style="margin-top:12px" onclick="runNow()">▶ 讓台灣出貨電腦立即執行（酷澎＋蝦皮）</button>
   </div>`;
-  SEC.pick = pickCard(r);
   SEC.carrier = carrierCard(r, pkNew ? (pk.chips || []) : [], pkAt);
   SEC.alerts = alerts ? `<div class="card"><h2>⚠ 需要注意</h2>${alerts}</div>` : '';
   SEC.cmds = cmdList();
