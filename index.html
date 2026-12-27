@@ -417,12 +417,25 @@ function rPrint() {
   const base = PTAB === 'coupang' ? all.filter(o => o.printed) : all;
   const src = PALL ? base : base.filter(o => PTAB === 'coupang' ? String(o.printed_at || '').startsWith(tday) : isToday(o));
   const hidden = base.length - src.length;
+  // 還沒出貨的訂單：先列在上面看明細（還沒印，所以沒有補印按鈕）
+  const pend = PTAB === 'coupang' ? all.filter(o => !o.printed && ['ACCEPT', 'INSTRUCT'].includes(o.status))
+    : PTAB === 'shopee' ? all.filter(o => o.status === 'pending')
+    : all.filter(o => o.status !== 'completed' && !o.completed);
+  const pendOf = o => {
+    const who = PTAB === 'woo' ? o.recipient : o.name, num = PTAB === 'woo' ? '#' + o.number : o.id;
+    const items = PTAB === 'woo' ? (o.items || []).map(i => esc(`${i.code ? i.code + '號 ' : ''}${i.name} ×${i.qty}`)).join('<br>') : esc(o.items || '').replace(/、/g, '<br>');
+    return `<div><div class="row"><div class="grow"><b>${esc(who || '')}</b>${o.delivery ? ' <span class="tag" style="background:#e0f2fe;color:#075985">🚚 ' + esc(carrierName(o.delivery)) + '</span>' : ''}
+      <div class="muted">${esc(num)}　${PTAB === 'coupang' ? '下單 ' : ''}${esc(String(o.at || o.date || '').replace('T', ' '))}</div></div></div>
+      <div style="margin-top:4px">${items || '<span class="muted">（沒有商品資料）</span>'}</div></div>`;
+  };
   const ST = {pending: '處理中', done: '已印', ACCEPT: '付款完成', INSTRUCT: '準備中', DEPARTURE: '已出貨', DELIVERING: '配送中', FINAL_DELIVERY: '已送達', processing: '處理中', completed: '已完成'};
   $('v-print').innerHTML = `
   <button class="btn full" style="margin:0 0 10px;background:#fff;border:1px solid var(--line)" onclick="go('status')">← 回首頁</button>
   <div class="seg">${[['shopee', '蝦皮'], ['coupang', '酷澎'], ['woo', '官網']].map(([k, t]) =>
     `<button class="${PTAB === k ? 'on' : ''}" onclick="PTAB='${k}';rPrint()">${t}</button>`).join('')}</div>
-  <div class="card list">${src.map(o => {
+  ${pend.length ? `<div class="card"><h2>📦 還沒出貨（${pend.length}）</h2><div class="list">${pend.map(pendOf).join('')}</div></div>` : ''}
+  <h2 style="margin:4px 2px 8px">🖨 已出貨・補印</h2>
+  <div class="card list">${src.filter(o => !pend.includes(o)).map(o => {
     const id = PTAB === 'woo' ? o.id : o.id, num = PTAB === 'woo' ? '#' + o.number : o.id;
     const st = PTAB === 'woo' ? (o.completed ? 'completed' : 'processing') : o.status;
     const items = PTAB === 'woo' ? (o.items || []).map(i => `${i.name} ×${i.qty}`).join('、') : o.items;
@@ -437,7 +450,7 @@ function rPrint() {
         <button class="btn sm" onclick="reprint('${PTAB}','${esc(id)}','${esc(num)}','detail')">只印明細</button>`}
         ${PTAB !== 'shopee' && (o.inv_no || o.invoice) ? `<button class="btn sm" onclick="reprint('${PTAB}','${esc(id)}','${esc(num)}','invoice')">補印發票</button>` : ''}
       </div>
-      <div class="muted">${esc(items || '')}</div></div>`; }).join('') || '<div class="muted">' + (PALL ? '最近沒有訂單' : '今天還沒有出貨的訂單') + '</div>'}</div>
+      <div class="muted">${esc(items || '')}</div></div>`; }).join('') || '<div class="muted">' + (PALL ? '最近沒有已出貨的訂單' : '今天還沒有已出貨的訂單') + '</div>'}</div>
   ${hidden || PALL ? `<button class="btn full" style="margin:0 0 12px" onclick="PALL=!PALL;rPrint()">${PALL ? '只看今天的出貨訂單' : `顯示之前的訂單（${hidden} 筆）`}</button>` : ''}
   <p class="muted">清單每分鐘由出貨電腦更新（${esc(r.at || '—')}）。按補印後，台灣的出貨電腦會在 10 秒內收到並直接印出來，完成後這裡會跳出結果。蝦皮的發票由蝦皮開立，不能在這裡補印。</p>`;
 }
