@@ -87,6 +87,7 @@ input,select,textarea{font:inherit;border:1px solid #cfd8d5;border-radius:10px;p
 
 <main id="app" class="hide">
   <section id="v-status"></section>
+  <section id="v-pick" class="hide"></section>
   <section id="v-inv" class="hide"></section>
   <section id="v-print" class="hide"></section>
   <section id="v-woo" class="hide"></section>
@@ -95,6 +96,7 @@ input,select,textarea{font:inherit;border:1px solid #cfd8d5;border-radius:10px;p
 
 <nav id="nav" class="hide">
   <button data-v="status" class="on" onclick="go('status')"><b>🏠</b>首頁</button>
+  <button data-v="pick" onclick="go('pick')"><b>📋</b>揀貨</button>
   <button data-v="inv" onclick="go('inv')"><b>🗃</b>庫存</button>
   <button data-v="print" onclick="go('print')"><b>🖨</b>補印</button>
   <button data-v="woo" onclick="go('woo')"><b>🛒</b>官網</button>
@@ -160,7 +162,7 @@ function start() {
 function go(v) {
   VIEW = v;
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
-  ['status', 'inv', 'print', 'woo', 'hct'].forEach(x => $('v-' + x).classList.toggle('hide', x !== v));
+  ['status', 'pick', 'inv', 'print', 'woo', 'hct'].forEach(x => $('v-' + x).classList.toggle('hide', x !== v));
   render(); window.scrollTo(0, 0);
 }
 
@@ -192,7 +194,7 @@ function render() {
   const a = ageMin();
   $('hstat').innerHTML = a === null ? '<span class="dot"></span>沒有出貨電腦資料'
     : `<span class="dot" style="background:${a <= 5 ? '#3ddc84' : a <= 15 ? '#f6c344' : '#ff6b5f'}"></span>${a <= 1 ? '剛剛回報' : a < 60 ? a + ' 分前回報' : Math.floor(a / 60) + ' 小時前回報'}`;
-  ({status: rStatus, inv: rInv, print: rPrint, woo: rWoo, hct: rHct})[VIEW]();
+  ({status: rStatus, pick: rPick, inv: rInv, print: rPrint, woo: rWoo, hct: rHct})[VIEW]();
 }
 
 /* ---------- 送指令給出貨電腦 ---------- */
@@ -221,8 +223,8 @@ function cmdList() {
 }
 
 /* ---------- 首頁排序（存在這支手機） ---------- */
-const HOME_KEYS = ['main', 'carrier', 'alerts', 'cmds', 'logs'];
-const HOME_NAMES = {main: '訂單數量', carrier: '今天各物流件數', alerts: '需要注意', cmds: '手機送出的指令', logs: '紀錄'};
+const HOME_KEYS = ['main', 'pick', 'carrier', 'alerts', 'cmds', 'logs'];
+const HOME_NAMES = {main: '訂單數量', pick: '揀貨總表', carrier: '今天各物流件數', alerts: '需要注意', cmds: '手機送出的指令', logs: '紀錄'};
 function homeOrder() {
   let o = [];
   try { o = JSON.parse(LS.get('home_order') || '[]'); } catch (e) {}
@@ -332,6 +334,7 @@ function rStatus() {
     ${s.running || s.busy ? `<p style="margin:8px 0 0"><b class="warn">● 執行中</b> ${esc(pr.text || s.job || '')} ${pr.pct != null ? pr.pct + '%' : ''}</p>` : ''}
     <button class="btn pri full" style="margin-top:12px" onclick="runNow()">▶ 讓台灣出貨電腦立即執行（酷澎＋蝦皮）</button>
   </div>`;
+  SEC.pick = pickCard(r);
   SEC.carrier = carrierCard(r, pkNew ? (pk.chips || []) : [], pkAt);
   SEC.alerts = alerts ? `<div class="card"><h2>⚠ 需要注意</h2>${alerts}</div>` : '';
   SEC.cmds = cmdList();
@@ -405,6 +408,38 @@ function invSend(code) {
   closeSheet(); send('inv', {code, mode, qty, note: $('inote').value.trim()}, `${code}號 ${word} ${qty}`);
 }
 function closeSheet() { $('sheet').classList.remove('show'); }
+
+/* ---------- 揀貨總表（今天要撿的商品，含蝦皮還沒安排出貨的） ---------- */
+let PICKF = 'all';
+function pickAfter(x) {
+  if (x.stock === null || x.stock === undefined) return `<span class="muted">${x.code ? '庫存沒輸入' : ''}</span>`;
+  if (x.after < 0) return `<b style="color:#c0392b">⚠ 不夠 ${-x.after}</b> <span class="muted">（庫存 ${x.stock}）</span>`;
+  return `<span style="color:${x.level === 'low' ? '#b45309' : '#15803d'};font-weight:700">出貨後剩 ${x.after}</span> <span class="muted">（庫存 ${x.stock}${x.level === 'low' ? '，偏低' : ''}）</span>`;
+}
+function pickCard(r) {
+  const p = r.pick || [];
+  if (!p.length) return '';
+  const n = p.reduce((a, x) => a + (+x.qty || 0), 0), bad = p.filter(x => x.after < 0).length;
+  return `<div class="card" onclick="go('pick')" style="cursor:pointer"><h2>📋 揀貨總表 <span class="muted" style="font-weight:400">${p.length} 項・${n} 件 ›</span></h2>
+    ${bad ? `<div class="warn" style="font-weight:700">⚠ ${bad} 項庫存不夠出貨：${p.filter(x => x.after < 0).slice(0, 4).map(x => esc((x.code || '') + ' ' + x.item.slice(0, 10))).join('、')}${bad > 4 ? '…' : ''}</div>` : '<div class="muted">庫存都夠出貨</div>'}</div>`;
+}
+function rPick() {
+  const r = D.recent || {}, p = r.pick || [];
+  const n = p.reduce((a, x) => a + (+x.qty || 0), 0), bad = p.filter(x => x.after < 0);
+  const show = PICKF === 'short' ? bad : p;
+  $('v-pick').innerHTML = `
+  <div class="card"><h2>📋 揀貨總表 <span class="muted" style="font-weight:400">${p.length} 項・${n} 件</span></h2>
+    <p class="muted" style="margin:0">今天要出貨的商品（酷澎＋蝦皮，含蝦皮還沒安排出貨的）。「出貨後剩」是還沒出貨的訂單都出完後的庫存，只是預估，真正出單才會扣。</p>
+    <div class="seg" style="margin-top:8px">${[['all', '全部'], ['short', `庫存不夠（${bad.length}）`]].map(([k, t]) =>
+      `<button class="${PICKF === k ? 'on' : ''}" onclick="PICKF='${k}';rPick()">${t}</button>`).join('')}</div></div>
+  <div class="card list">${show.map(x => `<div class="row" style="align-items:flex-start">
+      <div style="min-width:52px;font-size:20px;font-weight:800;color:var(--brand)">${esc(x.code || '—')}</div>
+      <div class="grow"><b>${esc(x.item || '')}</b>
+        <div class="muted">${x.cp ? '酷澎 ' + x.cp : ''}${x.cp && x.sp ? '・' : ''}${x.sp ? '蝦皮 ' + x.sp : ''}　${x.orders} 張訂單</div>
+        <div>${pickAfter(x)}</div></div>
+      <div style="font-size:24px;font-weight:800;white-space:nowrap">×${x.qty}</div></div>`).join('') || '<div class="muted">沒有要撿的商品</div>'}</div>
+  <p class="muted">每分鐘由出貨電腦更新（${esc(r.at || '—')}）。</p>`;
+}
 
 /* ---------- 補印 ---------- */
 function amtOf(o) {               // 訂單金額
@@ -698,7 +733,7 @@ function hardReload() {
 
 /* ---------- 左右滑動換頁（跟 iPhone 原生一樣：頁面跟著手指走，放開後彈過去）：首頁 ⇄ 庫存 ⇄ 補印 ⇄ 官網 ⇄ 新竹物流 ---------- */
 (function () {
-  const ORDER = ['status', 'inv', 'print', 'woo', 'hct'];
+  const ORDER = ['status', 'pick', 'inv', 'print', 'woo', 'hct'];
   const RENDER = {status: () => rStatus(), inv: () => rInv(), print: () => rPrint(), woo: () => rWoo(), hct: () => rHct()};
   const EASE = 'transform .32s cubic-bezier(.22,.9,.25,1)';
   let sx = null, sy = 0, st = 0, dx = 0, lock = null, nb = null, nbDir = 0, W = 0, lastX = 0, lastT = 0, vel = 0;
