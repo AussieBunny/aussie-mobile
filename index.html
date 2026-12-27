@@ -407,6 +407,12 @@ function invSend(code) {
 function closeSheet() { $('sheet').classList.remove('show'); }
 
 /* ---------- 補印 ---------- */
+function amtOf(o) {               // 訂單金額
+  const v = PTAB === 'woo' ? o.total : o.amount;
+  if (v === null || v === undefined || v === '' || isNaN(+v)) return '';
+  const src = PTAB === 'coupang' && o.amount_src && o.amount_src !== '正式' ? `<span class="muted" style="font-size:12px;font-weight:400">（${esc(o.amount_src)}）</span>` : '';
+  return `<span style="float:right;font-weight:800;font-size:17px">NT$${Math.round(+v).toLocaleString()}${src}</span>`;
+}
 function rPrint() {
   const r = D.recent || {};
   const all = {coupang: r.coupang || [], shopee: r.shopee || [], woo: (r.woo || []).concat(r.woo_done || [])}[PTAB];
@@ -424,7 +430,7 @@ function rPrint() {
   const pendOf = o => {
     const who = PTAB === 'woo' ? o.recipient : o.name, num = PTAB === 'woo' ? '#' + o.number : o.id;
     const items = PTAB === 'woo' ? (o.items || []).map(i => esc(`${i.code ? i.code + '號 ' : ''}${i.name} ×${i.qty}`)).join('<br>') : esc(o.items || '').replace(/、/g, '<br>');
-    return `<div><div class="row"><div class="grow"><b>${esc(who || '')}</b>${o.delivery ? ' <span class="tag" style="background:#e0f2fe;color:#075985">🚚 ' + esc(carrierName(o.delivery)) + '</span>' : ''}
+    return `<div><div class="row"><div class="grow">${amtOf(o)}<b>${esc(who || '')}</b>${o.delivery ? ' <span class="tag" style="background:#e0f2fe;color:#075985">🚚 ' + esc(carrierName(o.delivery)) + '</span>' : ''}
       <div class="muted">${esc(num)}　${PTAB === 'coupang' ? '下單 ' : ''}${esc(String(o.at || o.date || '').replace('T', ' '))}</div></div></div>
       <div style="margin-top:4px">${items || '<span class="muted">（沒有商品資料）</span>'}</div></div>`;
   };
@@ -433,14 +439,14 @@ function rPrint() {
   <button class="btn full" style="margin:0 0 10px;background:#fff;border:1px solid var(--line)" onclick="go('status')">← 回首頁</button>
   <div class="seg">${[['shopee', '蝦皮'], ['coupang', '酷澎'], ['woo', '官網']].map(([k, t]) =>
     `<button class="${PTAB === k ? 'on' : ''}" onclick="PTAB='${k}';rPrint()">${t}</button>`).join('')}</div>
-  ${pend.length ? `<div class="card"><h2>📦 還沒出貨（${pend.length}）</h2><div class="list">${pend.map(pendOf).join('')}</div></div>` : ''}
+  ${pend.length ? `<div class="card"><h2>📦 還沒出貨（${pend.length}）${(() => { const t = pend.reduce((a, o) => a + (+(PTAB === 'woo' ? o.total : o.amount) || 0), 0); return t ? `<span class="muted" style="font-weight:400">　合計 NT$${Math.round(t).toLocaleString()}</span>` : ''; })()}</h2><div class="list">${pend.map(pendOf).join('')}</div></div>` : ''}
   <h2 style="margin:4px 2px 8px">🖨 已出貨・補印</h2>
   <div class="card list">${src.filter(o => !pend.includes(o)).map(o => {
     const id = PTAB === 'woo' ? o.id : o.id, num = PTAB === 'woo' ? '#' + o.number : o.id;
     const st = PTAB === 'woo' ? (o.completed ? 'completed' : 'processing') : o.status;
     const items = PTAB === 'woo' ? (o.items || []).map(i => `${i.name} ×${i.qty}`).join('、') : o.items;
     const who = PTAB === 'woo' ? o.recipient : o.name;
-    return `<div><div class="row"><div class="grow"><b>${esc(who || '')}</b> <span class="tag">${esc(ST[st] || st || '')}</span>${o.delivery ? ' <span class="tag" style="background:#e0f2fe;color:#075985">🚚 ' + esc(carrierName(o.delivery)) + '</span>' : ''}
+    return `<div><div class="row"><div class="grow">${amtOf(o)}<b>${esc(who || '')}</b> <span class="tag">${esc(ST[st] || st || '')}</span>${o.delivery ? ' <span class="tag" style="background:#e0f2fe;color:#075985">🚚 ' + esc(carrierName(o.delivery)) + '</span>' : ''}
       <div class="muted">${esc(num)}　${PTAB === 'coupang' ? '下單 ' : ''}${esc(String(o.at || o.date || '').replace('T', ' '))}${o.inv_no || o.invoice ? '　發票 ' + esc(o.inv_no || o.invoice) : ''}${o.printed_at ? '<br>印出：' + esc(o.printed_at) : ''}</div></div>
 </div>
       <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">
