@@ -261,42 +261,72 @@ function carrierName(x) {
   if (/嘉里|大榮/.test(t)) return '嘉里大榮';
   return t;
 }
+let CARRIERS = [];
 function carrierCounts(r, pkChips) {
   const tday = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
   const m = {};
-  const add = (name, plat, done, n = 1) => {
+  const add = (name, plat, done, n = 1, o = null) => {
     const k = carrierName(name);
-    const e = m[k] || (m[k] = {n: 0, todo: 0, by: {}});
+    const e = m[k] || (m[k] = {n: 0, todo: 0, by: {}, list: []});
     e.n += n; if (!done) e.todo += n; e.by[plat] = (e.by[plat] || 0) + n;
+    e.list.push({plat, done, n, o});
   };
   for (const o of r.coupang || []) {
     const printedToday = String(o.printed_at || '').startsWith(tday);
-    if (printedToday) add(o.delivery, '酷澎', true);
-    else if (!o.printed && ['ACCEPT', 'INSTRUCT'].includes(o.status)) add(o.delivery, '酷澎', false);
+    if (printedToday) add(o.delivery, '酷澎', true, 1, o);
+    else if (!o.printed && ['ACCEPT', 'INSTRUCT'].includes(o.status)) add(o.delivery, '酷澎', false, 1, o);
   }
   for (const o of r.shopee || []) {
-    if (o.status === 'pending') add(o.delivery, '蝦皮', false);
-    else if (String(o.printed_at || '').startsWith(tday)) add(o.delivery, '蝦皮', true);
+    if (o.status === 'pending') add(o.delivery, '蝦皮', false, 1, o);
+    else if (String(o.printed_at || '').startsWith(tday)) add(o.delivery, '蝦皮', true, 1, o);
   }
-  for (const c of pkChips || []) {           // 蝦皮「待出貨」還沒安排出貨的（每 10 分鐘查一次）
-    const mm = String(c).match(/^(.+?)\s*\((\d+)\)\s*$/);
-    if (mm) add(mm[1], '蝦皮', false, +mm[2]);
+  if ((r.shopee_toship || []).length) {        // 蝦皮還沒安排出貨的：有逐筆明細就用明細
+    for (const o of r.shopee_toship) add(o.delivery, '蝦皮', false, 1, Object.assign({toship: true}, o));
+  } else {
+    for (const c of pkChips || []) {           // 沒有明細時只用查到的件數
+      const mm = String(c).match(/^(.+?)\s*\((\d+)\)\s*$/);
+      if (mm) add(mm[1], '蝦皮', false, +mm[2]);
+    }
   }
   for (const o of (r.woo || []).concat(r.woo_done || [])) {
-    if (o.status !== 'completed') add(o.delivery, '官網', false);
-    else if (o.today) add(o.delivery, '官網', true);
+    if (o.status !== 'completed') add(o.delivery, '官網', false, 1, o);
+    else if (o.today) add(o.delivery, '官網', true, 1, o);
   }
   return Object.entries(m).sort((a, b) => b[1].n - a[1].n);
 }
 function carrierCard(r, pkChips, pkAt) {
   const rows = carrierCounts(r, pkChips);
+  CARRIERS = rows;
   const total = rows.reduce((a, [, e]) => a + e.n, 0);
   return `<div class="card"><h2>🚚 今天各物流件數 <span class="muted" style="font-weight:400">共 ${total} 件</span></h2>
-    ${rows.map(([k, e]) => `<div class="row" style="padding:8px 0;border-top:1px solid var(--line)">
+    ${rows.map(([k, e], i) => `<div class="row" style="padding:8px 0;border-top:1px solid var(--line);cursor:pointer" onclick="carrierSheet(${i})">
       <div class="grow"><b style="font-size:18px">${esc(k)}</b>
         <div class="muted">${Object.entries(e.by).map(([p, n]) => esc(p) + ' ' + n).join('・')}${e.todo ? '　<span class="warn">還沒出貨 ' + e.todo + '</span>' : ''}</div></div>
-      <div style="font-size:26px;font-weight:800">${e.n}<span class="muted" style="font-size:14px;font-weight:400"> 件</span></div></div>`).join('') || '<div class="muted">今天還沒有要出貨的訂單</div>'}
-    <p class="muted" style="margin:8px 0 0">包含今天已印出和還沒出貨的訂單。${pkChips && pkChips.length ? '蝦皮還沒安排出貨的件數來自 ' + esc(pkAt || '') + ' 的查詢。' : ''}</p></div>`;
+      <div style="font-size:26px;font-weight:800">${e.n}<span class="muted" style="font-size:14px;font-weight:400"> 件</span> <span class="muted" style="font-size:20px">›</span></div></div>`).join('') || '<div class="muted">今天還沒有要出貨的訂單</div>'}
+    <p class="muted" style="margin:8px 0 0">包含今天已印出和還沒出貨的訂單，點一下看明細。${pkChips && pkChips.length ? '蝦皮還沒安排出貨的來自 ' + esc(pkAt || '') + ' 的查詢。' : ''}</p></div>`;
+}
+function carrierSheet(i) {                    // 點某個物流：列出這個物流的訂單
+  const row = CARRIERS[i]; if (!row) return;
+  const [k, e] = row;
+  const PL = ['酷澎', '蝦皮', '官網'];
+  const one = x => {
+    const o = x.o;
+    if (!o) return `<div class="cmd">蝦皮 ${x.n} 筆（還沒安排出貨，沒有明細）</div>`;
+    const who = x.plat === '官網' ? o.recipient : o.name;
+    const num = x.plat === '官網' ? '#' + o.number : o.id;
+    const items = x.plat === '官網' ? (o.items || []).map(i => `${i.code ? i.code + '號 ' : ''}${i.name} ×${i.qty}`).join('、') : (o.items || '');
+    const amt = x.plat === '官網' ? o.total : o.amount;
+    return `<div class="cmd"><div class="row"><div class="grow"><b>${esc(who || num || '')}</b>
+        <span class="tag" style="${x.done ? '' : 'background:#fff3e0;color:#b45309'}">${x.done ? '已印' : '還沒出貨'}</span>
+        <div class="muted">${esc(num || '')}</div></div>${amt ? `<b>NT$${Math.round(+amt).toLocaleString()}</b>` : ''}</div>
+      <div style="margin-top:2px">${esc(items).replace(/、/g, '<br>') || '<span class="muted">（沒有商品資料）</span>'}</div></div>`;
+  };
+  $('sheetBody').innerHTML = `<h2 style="margin:0 0 4px">🚚 ${esc(k)}　${e.n} 件</h2>
+    <p class="muted" style="margin:0 0 10px">${Object.entries(e.by).map(([p, n]) => esc(p) + ' ' + n).join('・')}${e.todo ? '　還沒出貨 ' + e.todo : ''}</p>
+    ${PL.filter(p => e.by[p]).map(p => `<h2 style="font-size:15px;margin:12px 0 6px">${p}（${e.by[p]}）</h2>` +
+      e.list.filter(x => x.plat === p).sort((a, b) => a.done - b.done).map(one).join('')).join('')}
+    <button class="btn full" style="margin-top:12px" onclick="closeSheet()">關閉</button>`;
+  $('sheet').classList.add('show');
 }
 
 /* ---------- 狀態 ---------- */
