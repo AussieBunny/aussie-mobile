@@ -288,6 +288,10 @@ function carrierCounts(r, pkChips) {
       if (mm) add(mm[1], '蝦皮', false, +mm[2]);
     }
   }
+  for (const o of r.yahoo || []) {
+    if (o.status === 'waitForDelivery') add(o.delivery, '拍賣', false, 1, o);
+    else if (String(o.printed_at || '').startsWith(tday)) add(o.delivery, '拍賣', true, 1, o);
+  }
   for (const o of (r.woo || []).concat(r.woo_done || [])) {
     if (o.status !== 'completed') add(o.delivery, '官網', false, 1, o);
     else if (o.today) add(o.delivery, '官網', true, 1, o);
@@ -308,7 +312,7 @@ function carrierCard(r, pkChips, pkAt) {
 function carrierSheet(i) {                    // 點某個物流：列出這個物流的訂單
   const row = CARRIERS[i]; if (!row) return;
   const [k, e] = row;
-  const PL = ['酷澎', '蝦皮', '官網'];
+  const PL = ['酷澎', '蝦皮', '拍賣', '官網'];
   const one = x => {
     const o = x.o;
     if (!o) return `<div class="cmd">蝦皮 ${x.n} 筆（還沒安排出貨，沒有明細）</div>`;
@@ -320,7 +324,7 @@ function carrierSheet(i) {                    // 點某個物流：列出這個�
         <span class="tag" style="${x.done ? '' : 'background:#fff3e0;color:#b45309'}">${x.done ? '已印' : '還沒出貨'}</span>
         <div class="muted">${esc(num || '')}</div></div>${amt ? `<b>NT$${Math.round(+amt).toLocaleString()}</b>` : ''}</div>
       <div style="margin-top:2px">${esc(items).replace(/、/g, '<br>') || '<span class="muted">（沒有商品資料）</span>'}</div>
-      ${x.done && !o.toship ? (() => { const pk = {酷澎: 'coupang', 蝦皮: 'shopee', 官網: 'woo'}[x.plat], id = x.plat === '官網' ? o.id : o.id;
+      ${x.done && !o.toship ? (() => { const pk = {酷澎: 'coupang', 蝦皮: 'shopee', 官網: 'woo', 拍賣: 'yahoo'}[x.plat], id = x.plat === '官網' ? o.id : o.id;
         return `<div class="row" style="margin-top:6px;gap:6px">
           <button class="btn sm" onclick="reprint('${pk}','${esc(id)}','${esc(num)}','detail')">🖨 補印明細</button>
           <button class="btn sm" onclick="reprint('${pk}','${esc(id)}','${esc(num)}','label')">🖨 補印${x.plat === '蝦皮' ? '寄件單' : '物流單'}</button></div>`; })() : ''}</div>`;
@@ -357,7 +361,9 @@ function rStatus() {
   SEC.main = `
   <div class="card">
     <table class="cnt"><tr><th></th><th>待出貨</th><th>今天已出貨</th></tr>
-      ${[['酷澎', cp.open, cp.done_today, 'coupang'], ['蝦皮', spPend, cnt.shopee_done, 'shopee'], ['官網', (r.woo || []).length, r.woo_done_today ?? (r.woo_done || []).filter(o => o.today).length, 'woo']].map(([n, a, b, k]) =>
+      ${[['酷澎', cp.open, cp.done_today, 'coupang'], ['蝦皮', spPend, cnt.shopee_done, 'shopee'], ['官網', (r.woo || []).length, r.woo_done_today ?? (r.woo_done || []).filter(o => o.today).length, 'woo']]
+        .concat((r.yahoo || []).length || r.yahoo_state ? [['拍賣', (r.yahoo || []).filter(o => o.status === 'waitForDelivery').length,
+          (r.yahoo || []).filter(o => String(o.printed_at || '').startsWith(new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10))).length, 'yahoo']] : []).map(([n, a, b, k]) =>
         `<tr onclick="PTAB='${k}';PALL=false;go('print')" style="cursor:pointer"><td>${n} <span class="muted">›</span></td><td class="${a ? 'warn' : ''}">${a ?? '—'}</td><td class="ok">${b ?? '—'}</td></tr>`).join('')}
     </table>
 
@@ -468,7 +474,7 @@ function rPick() {
   <div class="card list">${show.map(x => `<div class="row" style="align-items:flex-start">
       <div style="min-width:52px;font-size:20px;font-weight:800;color:var(--brand)">${esc(x.code || '—')}</div>
       <div class="grow"><b>${esc(x.item || '')}</b>
-        <div class="muted">${x.cp ? '酷澎 ' + x.cp : ''}${x.cp && x.sp ? '・' : ''}${x.sp ? '蝦皮 ' + x.sp : ''}　${x.orders} 張訂單</div>
+        <div class="muted">${x.cp ? '酷澎 ' + x.cp : ''}${x.cp && x.sp ? '・' : ''}${x.sp ? '蝦皮 ' + x.sp : ''}${x.yh ? '・拍賣 ' + x.yh : ''}　${x.orders} 張訂單</div>
         <div>${pickAfter(x)}</div></div>
       <div style="font-size:24px;font-weight:800;white-space:nowrap">×${x.qty}</div></div>`).join('') || '<div class="muted">沒有要撿的商品</div>'}</div>
   <p class="muted">每分鐘由出貨電腦更新（${esc(r.at || '—')}）。</p>`;
@@ -488,6 +494,8 @@ function todayPrinted(r) {        // 今天印過的單（三個平台）：時�
     L.push({plat: '酷澎', pk: 'coupang', id: o.id, t: o.printed_at, who: o.name, num: o.id, amt: o.amount, del: o.delivery, items: String(o.items || '').split('、').filter(Boolean)});
   for (const o of r.shopee || []) if (String(o.printed_at || '').startsWith(tday))
     L.push({plat: '蝦皮', pk: 'shopee', id: o.id, t: o.printed_at, who: o.name, num: o.id, amt: o.amount, del: o.delivery, items: String(o.items || '').split('、').filter(Boolean)});
+  for (const o of r.yahoo || []) if (String(o.printed_at || '').startsWith(tday))
+    L.push({plat: '拍賣', pk: 'yahoo', id: o.id, t: o.printed_at, who: o.name, num: o.id, amt: o.amount, del: o.delivery, items: String(o.items || '').split('、').filter(Boolean)});
   for (const o of r.woo_done || []) if (o.today)
     L.push({plat: '官網', pk: 'woo', id: o.id, t: String(o.date_completed || o.modified || o.date || '').replace('T', ' ').slice(0, 16), who: o.recipient, num: '#' + o.number, amt: o.total, del: o.delivery,
       items: (o.items || []).map(i => `${i.code ? i.code + '號 ' : ''}${i.name} ×${i.qty}`)});
@@ -516,21 +524,22 @@ function rPrint() {
   const r = D.recent || {};
   if (PTAB === 'today') {
     $('v-print').innerHTML = `<button class="btn full" style="margin:0 0 10px;background:#fff;border:1px solid var(--line)" onclick="go('status')">← 回首頁</button>
-      <div class="seg">${[['today', '今天印過'], ['shopee', '蝦皮'], ['coupang', '酷澎'], ['woo', '官網']].map(([k, t]) =>
+      <div class="seg">${[['today', '今天印過'], ['shopee', '蝦皮'], ['coupang', '酷澎'], ['woo', '官網'], ['yahoo', '拍賣']].map(([k, t]) =>
         `<button class="${PTAB === k ? 'on' : ''}" onclick="PTAB='${k}';rPrint()">${t}</button>`).join('')}</div>` + rTodayPrinted();
     return;
   }
-  const all = {coupang: r.coupang || [], shopee: r.shopee || [], woo: (r.woo || []).concat(r.woo_done || [])}[PTAB];
+  const all = {coupang: r.coupang || [], shopee: r.shopee || [], woo: (r.woo || []).concat(r.woo_done || []), yahoo: r.yahoo || []}[PTAB];
   const tday = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);       // 台灣的今天
   // 今天的出貨訂單＝今天印出的，或還沒印（處理中）的；官網＝處理中＋今天已完成
   const isToday = o => PTAB === 'woo' ? (o.status !== 'completed' || !!o.today) : !o.printed_at ? (PTAB === 'woo' || o.status === 'pending' || !o.printed) : String(o.printed_at).startsWith(tday);
   // 酷澎：只列出已經印過標籤＋明細（已出貨）的訂單，才是補印的對象
-  const base = PTAB === 'coupang' ? all.filter(o => o.printed) : all;
-  const src = PALL ? base : base.filter(o => PTAB === 'coupang' ? String(o.printed_at || '').startsWith(tday) : isToday(o));
+  const base = PTAB === 'coupang' || PTAB === 'yahoo' ? all.filter(o => o.printed) : all;
+  const src = PALL ? base : base.filter(o => PTAB === 'coupang' || PTAB === 'yahoo' ? String(o.printed_at || '').startsWith(tday) : isToday(o));
   const hidden = base.length - src.length;
   // 還沒出貨的訂單：先列在上面看明細（還沒印，所以沒有補印按鈕）
   const pend = PTAB === 'coupang' ? all.filter(o => !o.printed && ['ACCEPT', 'INSTRUCT'].includes(o.status))
     : PTAB === 'shopee' ? all.filter(o => o.status === 'pending')
+    : PTAB === 'yahoo' ? all.filter(o => o.status === 'waitForDelivery')
     : all.filter(o => o.status !== 'completed' && !o.completed);
   const pendOf = o => {
     const who = PTAB === 'woo' ? o.recipient : o.name, num = PTAB === 'woo' ? '#' + o.number : o.id;
@@ -539,10 +548,10 @@ function rPrint() {
       <div class="muted">${esc(num)}　${PTAB === 'coupang' ? '下單 ' : ''}${esc(String(o.at || o.date || '').replace('T', ' '))}</div></div></div>
       <div style="margin-top:4px">${items || '<span class="muted">（沒有商品資料）</span>'}</div></div>`;
   };
-  const ST = {pending: '處理中', done: '已印', ACCEPT: '付款完成', INSTRUCT: '準備中', DEPARTURE: '已出貨', DELIVERING: '配送中', FINAL_DELIVERY: '已送達', processing: '處理中', completed: '已完成'};
+  const ST = {pending: '處理中', done: '已印', ACCEPT: '付款完成', INSTRUCT: '準備中', DEPARTURE: '已出貨', DELIVERING: '配送中', FINAL_DELIVERY: '已送達', processing: '處理中', completed: '已完成', waitForDelivery: '待出貨'};
   $('v-print').innerHTML = `
   <button class="btn full" style="margin:0 0 10px;background:#fff;border:1px solid var(--line)" onclick="go('status')">← 回首頁</button>
-  <div class="seg">${[['today', '今天印過'], ['shopee', '蝦皮'], ['coupang', '酷澎'], ['woo', '官網']].map(([k, t]) =>
+  <div class="seg">${[['today', '今天印過'], ['shopee', '蝦皮'], ['coupang', '酷澎'], ['woo', '官網'], ['yahoo', '拍賣']].map(([k, t]) =>
     `<button class="${PTAB === k ? 'on' : ''}" onclick="PTAB='${k}';rPrint()">${t}</button>`).join('')}</div>
   ${pend.length ? `<div class="card"><h2>📦 還沒出貨（${pend.length}）${(() => { const t = pend.reduce((a, o) => a + (+(PTAB === 'woo' ? o.total : o.amount) || 0), 0); return t ? `<span class="muted" style="font-weight:400">　合計 NT$${Math.round(t).toLocaleString()}</span>` : ''; })()}</h2><div class="list">${pend.map(pendOf).join('')}</div></div>` : ''}
   <h2 style="margin:4px 2px 8px">🖨 已出貨・補印</h2>
