@@ -223,8 +223,8 @@ function cmdList() {
 }
 
 /* ---------- 首頁排序（存在這支手機） ---------- */
-const HOME_KEYS = ['main', 'carrier', 'alerts', 'cmds', 'logs'];
-const HOME_NAMES = {main: '訂單數量', pick: '揀貨總表', carrier: '今天各物流件數', alerts: '需要注意', cmds: '手機送出的指令', logs: '紀錄'};
+const HOME_KEYS = ['main', 'carrier', 'alerts', 'returns', 'cmds', 'logs'];
+const HOME_NAMES = {main: '訂單數量', pick: '揀貨總表', carrier: '今天各物流件數', alerts: '需要注意', returns: '酷澎退貨', cmds: '手機送出的指令', logs: '紀錄'};
 function homeOrder() {
   let o = [];
   try { o = JSON.parse(LS.get('home_order') || '[]'); } catch (e) {}
@@ -376,6 +376,7 @@ function rStatus() {
   </div>`;
   SEC.carrier = carrierCard(r, pkNew ? (pk.chips || []) : [], pkAt);
   SEC.alerts = alerts ? `<div class="card"><h2>⚠ 需要注意</h2>${alerts}</div>` : '';
+  SEC.returns = returnsCard(r);
   SEC.cmds = cmdList();
   SEC.logs = `<div class="card"><h2>紀錄</h2>
     <div class="seg">${[['schedule', '排程'], ['shopee', '蝦皮'], ['coupang', '酷澎'], ['workbench', '工作台']].map(([k, t]) =>
@@ -390,6 +391,20 @@ function rStatus() {
       : h.replace('<div class="card">', `<div class="card"><div style="overflow:hidden;margin:-4px 0 2px">${b}</div>`);
   }).join('');
   const lb = $('logbox'); if (lb) lb.scrollTop = 0;      // 最新的在最上面
+}
+let RETALL = false;
+function returnsCard(r) {
+  const rows = r.cp_returns;
+  if (!rows) return '';
+  const open = rows.filter(x => !x.done), done = rows.filter(x => x.done);
+  const one = x => `<div class="row" style="align-items:flex-start"><div class="grow"><b>${esc(x.name)}</b> <span class="${x.done ? 'muted' : 'warn'}">${esc(x.status_text)}</span>
+    ${x.carrier ? `<div>退回：<b>${esc(x.carrier)}</b>${x.store && !x.done ? '（到店後要去超商領）' : ''}${x.tracking ? '　單號 ' + esc(x.tracking) : ''}</div>` : ''}
+    <div class="muted" style="font-size:13px">${esc(x.at)}　${esc(x.reason || '')}　訂單 ${esc(x.order)}</div>
+    <div style="font-size:14px">${(x.items || []).map(i => `${esc(i.code || '')} ${esc(i.name)} ×${i.qty}`).join('<br>')}</div></div></div>`;
+  return `<div class="card"><h2>酷澎退貨${open.length ? `（處理中 ${open.length}）` : ''}</h2>
+    <div class="list">${open.map(one).join('') || '<div class="muted">目前沒有處理中的退貨</div>'}</div>
+    ${done.length ? `<p style="margin:8px 0 4px"><a href="#" onclick="RETALL=!RETALL;rStatus();return false">${RETALL ? '收起' : '看'}最近 30 天已完成的 ${done.length} 筆</a></p>${RETALL ? `<div class="list">${done.map(one).join('')}</div>` : ''}` : ''}
+    <p class="muted" style="margin:6px 0 0;font-size:12px">${esc(r.cp_returns_at || '')} 更新</p></div>`;
 }
 function runNow() {
   if (!confirm('讓台灣的出貨電腦現在執行一次？\n\n會照平常排程一樣：酷澎取號、列印、開發票，再跑蝦皮。')) return;
