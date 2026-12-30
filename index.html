@@ -613,7 +613,7 @@ function jpCard(r) {
 }
 // 官網頁的區塊可以用 ▲▼ 調整順序（記在這支手機上）
 let WDF = 'all';
-const WOO_DEFAULT = ['pending', 'done', 'jetpack'];
+const WOO_DEFAULT = ['pending', 'done', 'coupons', 'jetpack'];
 function wooOrder() {
   let o = [];
   try { o = JSON.parse(LS.get('ab_woo_order') || '[]'); } catch (e) {}
@@ -632,9 +632,24 @@ function moveBtns(k) {
   const b = (d, t, dis) => `<button class="btn sm" style="padding:3px 9px;margin-left:4px" ${dis ? 'disabled' : ''} onclick="wooMove('${k}',${d})">${t}</button>`;
   return `<span style="float:right;margin-top:-4px">${b(-1, '▲', i === 0)}${b(1, '▼', i === o.length - 1)}</span>`;
 }
+function couponCard(r) {
+  const c = r.coupons;
+  if (!c) return r.coupons_err ? `<div class="card"><h2>折價券${moveBtns('coupons')}</h2><p class="muted" style="margin:0">${esc(r.coupons_err)}</p></div>` : '';
+  const T = c.total || {}, pct = (a, b) => b ? (a / b * 100).toFixed(1) + '%' : '—';
+  const cell = (n, t, sub) => `<div style="flex:1;text-align:center"><div style="font-size:26px;font-weight:800;color:var(--brand,#0f4c45)">${n}</div><div style="font-size:13px">${t}</div><div class="muted" style="font-size:12px">${sub || '&nbsp;'}</div></div>`;
+  const what = x => x.type === 'percent' ? ((100 - x.amount) % 10 ? 100 - x.amount : (100 - x.amount) / 10) + ' 折' : '折 ' + Math.round(+x.amount || 0) + ' 元';
+  return `<div class="card"><h2>折價券（明細小卡）${moveBtns('coupons')}</h2>
+    <div style="display:flex;gap:6px;margin:4px 0 10px">${cell(T.sent || 0, '已發出', '張')}${cell(T.claimed || 0, '已領取', '領取率 ' + pct(T.claimed, T.sent))}${cell(T.used || 0, '已使用', '使用率 ' + pct(T.used, T.sent))}</div>
+    ${Object.entries(c.plats || {}).map(([k, v]) => `<div class="row"><div class="grow">${esc(k)}</div><span class="muted">發出 ${v.sent}　領取 ${v.claimed}　使用 ${v.used}</span></div>`).join('')}
+    ${T.discount90 ? `<div class="row"><div class="grow">近 90 天折掉</div><b>NT$${(+T.discount90).toLocaleString()}</b></div>` : ''}
+    <div class="list" style="margin-top:8px">${(c.rows || []).map(x => `<div class="row"><div class="grow"><b>${esc(x.code)}</b> <span class="muted">${esc((x.card || '').replace(':', ' '))}　${what(x)}</span>
+      <div class="muted" style="font-size:12px">${x.claim_at ? '領取 ' + esc(x.claim_at) : ''}${x.expires ? '　到期 ' + esc(x.expires) : ''}</div></div><b>${x.usage_count ? '已使用' : x.claimed ? '已領取' : '—'}</b></div>`).join('') || '<div class="muted">還沒有人領取或使用</div>'}</div>
+    <p class="muted" style="margin:6px 0 0;font-size:12px">${esc(r.coupons_at || '')} 更新（每 10 分鐘）</p></div>`;
+}
 function rWoo() {
   const r = D.recent || {}, rows = r.woo || [], done = r.woo_done || [];
   const blocks = {
+    coupons: couponCard(r),
     jetpack: jpCard(r).replace('<h2>網站流量（Jetpack）</h2>', `<h2>網站流量（Jetpack）${moveBtns('jetpack')}</h2>`),
     pending: `<div class="card"><h2>處理中（${rows.length}）${moveBtns('pending')}</h2><div class="list">${rows.map(wooRow).join('') || '<div class="muted">沒有處理中的官網訂單</div>'}</div></div>`,
     done: (() => {
