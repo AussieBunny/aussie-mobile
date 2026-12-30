@@ -289,7 +289,7 @@ function carrierCounts(r, pkChips) {
     }
   }
   for (const o of r.yahoo || []) {
-    if (o.status === 'waitForDelivery') add(o.delivery, '拍賣', false, 1, o);
+    if (['waitForDelivery', 'getShippingIdForDelivery'].includes(o.status)) add(o.delivery, '拍賣', false, 1, o);
     else if (String(o.printed_at || '').startsWith(tday)) add(o.delivery, '拍賣', true, 1, o);
   }
   for (const o of (r.woo || []).concat(r.woo_done || [])) {
@@ -362,7 +362,7 @@ function rStatus() {
   <div class="card">
     <table class="cnt"><tr><th></th><th>待出貨</th><th>今天已出貨</th></tr>
       ${[['酷澎', cp.open, cp.done_today, 'coupang'], ['蝦皮', spPend, cnt.shopee_done, 'shopee'], ['官網', (r.woo || []).length, r.woo_done_today ?? (r.woo_done || []).filter(o => o.today).length, 'woo']]
-        .concat((r.yahoo || []).length || r.yahoo_state ? [['拍賣', (r.yahoo || []).filter(o => o.status === 'waitForDelivery').length,
+        .concat((r.yahoo || []).length || r.yahoo_state ? [['拍賣', (r.yahoo || []).filter(o => ['waitForDelivery', 'getShippingIdForDelivery'].includes(o.status)).length,
           (r.yahoo || []).filter(o => String(o.printed_at || '').startsWith(new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10))).length, 'yahoo']] : []).map(([n, a, b, k]) =>
         `<tr onclick="PTAB='${k}';PALL=false;go('print')" style="cursor:pointer"><td>${n} <span class="muted">›</span></td><td class="${a ? 'warn' : ''}">${a ?? '—'}</td><td class="ok">${b ?? '—'}</td></tr>`).join('')}
     </table>
@@ -539,7 +539,7 @@ function rPrint() {
   // 還沒出貨的訂單：先列在上面看明細（還沒印，所以沒有補印按鈕）
   const pend = PTAB === 'coupang' ? all.filter(o => !o.printed && ['ACCEPT', 'INSTRUCT'].includes(o.status))
     : PTAB === 'shopee' ? all.filter(o => o.status === 'pending')
-    : PTAB === 'yahoo' ? all.filter(o => o.status === 'waitForDelivery')
+    : PTAB === 'yahoo' ? all.filter(o => ['waitForDelivery', 'getShippingIdForDelivery'].includes(o.status))
     : all.filter(o => o.status !== 'completed' && !o.completed);
   const pendOf = o => {
     const who = PTAB === 'woo' ? o.recipient : o.name, num = PTAB === 'woo' ? '#' + o.number : o.id;
