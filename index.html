@@ -403,6 +403,9 @@ function returnsCard(r) {
   const one = x => `<div class="row" style="align-items:flex-start"><div class="grow"><b>${esc(x.name)}</b> <span class="${x.done ? 'muted' : 'warn'}">${esc(x.status_text)}</span>
     ${x.carrier ? `<div>退回：<b>${esc(x.carrier)}</b>${x.store && !x.done ? '（到店後要去超商領）' : ''}${x.tracking ? '　單號 ' + esc(x.tracking) : ''}</div>` : ''}
     <div class="muted" style="font-size:13px">${esc(x.at)}　${esc(x.reason || '')}　訂單 ${esc(x.order)}</div>
+    ${x.out_no ? `<div style="font-size:14px">原出貨單號 <b>${esc(x.out_no)}</b>（${esc(x.out_carrier || '')}）</div>` : ''}
+    ${x.ret_url ? `<a class="trackbtn" href="${esc(x.ret_url)}" target="_blank">🔍 查退貨貨況 ${esc(x.tracking)}</a>` : ''}
+    ${x.out_url ? `<a class="trackbtn" href="${esc(x.out_url)}" target="_blank">🔍 查貨況（原出貨單號）</a>` : ''}
     <div style="font-size:14px">${(x.items || []).map(i => `${esc(i.code || '')} ${esc(i.name)} ×${i.qty}`).join('<br>')}</div></div></div>`;
   return `<div class="card"><h2>酷澎退貨${open.length ? `（處理中 ${open.length}）` : ''}</h2>
     <div class="list">${open.map(one).join('') || '<div class="muted">目前沒有處理中的退貨</div>'}</div>
