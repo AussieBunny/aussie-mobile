@@ -347,7 +347,10 @@ function rStatus() {
   const spBase = sh.pending ?? cnt.shopee_pending ?? (r.shopee || []).filter(o => o.status === 'pending').length;
   // 非出貨時間查到的「待出貨」（還沒安排出貨）：比最近一次出貨還新才算進待處理
   const pk = sh.peek, pkAt = pk && pk.at ? pk.at.slice(5).replace('-', '/') : '';
-  const pkNew = pk && pk.toship != null && (!sh.last_run || pkAt > sh.last_run) ? pk.toship : 0;
+  // 跨年時 "01/01" 字面上比 "12/31" 小，要換成可以比較的數字（月份差超過半年就當成跨年）
+  const mdNum = t => { const m = /(\d\d)\/(\d\d) (\d\d):(\d\d)/.exec(t || ''); return m ? ((+m[1]) * 31 + (+m[2])) * 1440 + (+m[3]) * 60 + (+m[4]) : 0; };
+  const newer = (a, b) => { const x = mdNum(a), y = mdNum(b), half = 183 * 1440; return Math.abs(x - y) > half ? x < y : x > y; };
+  const pkNew = pk && pk.toship != null && (!sh.last_run || newer(pkAt, sh.last_run)) ? pk.toship : 0;
   const spPend = (spBase || 0) + pkNew;
   // 警告：直接顯示完整內容（不用再去紀錄裡找）
   const alerts = (s.alerts || []).map(x => {
