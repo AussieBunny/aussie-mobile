@@ -906,7 +906,7 @@ function wooTrack(id, num) {
 
 /* ---------- 往下拉重新整理（加到主畫面後 iPhone 沒有內建的下拉重新整理） ---------- */
 // 有新版本：右上角 ⟳ 變成橘色「有更新」（每 5 分鐘、回到畫面時檢查一次）
-const BUILD = '202701021545';
+const BUILD = '202701021600';
 async function checkUpdate() {                 // 只抓一個很小的 version.txt，所以可以每分鐘查一次
   try {
     const t = (await (await fetch('version.txt?cu=' + Date.now(), {cache: 'no-store'})).text()).trim();
@@ -914,6 +914,13 @@ async function checkUpdate() {                 // 只抓一個很小的 version.
   } catch (e) {}
 }
 setInterval(checkUpdate, 60000); setTimeout(checkUpdate, 8000);
+// 舊網址（GitHub）：提醒已經搬到自己的主機，新網址更新比較快
+if (/github\.io$/.test(location.hostname)) window.addEventListener('load', () => {
+  const d = document.createElement('div');
+  d.style.cssText = 'background:#ee4d2d;color:#fff;padding:12px 16px;font-size:15px;line-height:1.5;text-align:center';
+  d.innerHTML = '手機版已經搬到新網址，更新比較快。<br><a href="https://tw.aussiebunny.com.au/ship-app/" style="color:#fff;font-weight:800;text-decoration:underline">點這裡打開新版</a>，再用「加入主畫面」換掉舊的捷徑。';
+  document.body.insertBefore(d, document.body.firstChild);
+});
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
 function hardReload() {
   try { sessionStorage.setItem('ab_view', JSON.stringify({v: VIEW, p: PTAB, a: PALL, l: LOGTAB, q: INVQ, y: window.scrollY})); } catch (e) {}
