@@ -58,7 +58,9 @@ input,select,textarea{font:inherit;border:1px solid #cfd8d5;border-radius:10px;p
 .alert{border-left:4px solid var(--red);padding:6px 10px;background:#fff6f5;border-radius:6px;margin:6px 0}
 .sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.35);display:none;align-items:flex-end}
 .sheet.show{display:flex}
-.sheet>div{background:#fff;width:100%;border-radius:16px 16px 0 0;padding:16px 16px calc(env(safe-area-inset-bottom) + 16px);max-height:88vh;overflow:auto}
+.sheet>div{background:#fff;width:100%;border-radius:16px 16px 0 0;padding:0 16px calc(env(safe-area-inset-bottom) + 16px);max-height:88vh;overflow:auto}
+.sheetbar{position:sticky;top:0;z-index:2;background:#fff;display:flex;justify-content:space-between;align-items:center;padding:10px 0 8px;margin-bottom:4px;border-bottom:1px solid #eef1f0}
+.sheetbar button{border:0;background:#eef3f1;color:#0f4c45;border-radius:10px;padding:9px 16px;font-size:16px;font-weight:700;font-family:inherit}
 #toast{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 80px);z-index:30;background:#1d2a27;color:#fff;border-radius:12px;padding:12px 14px;font-size:15px;display:none}
 .cmd{font-size:13px;padding:6px 0;border-top:1px solid var(--line)}
 .tag{font-size:12px;border-radius:6px;padding:1px 6px;background:#eef1f0;color:var(--mute)}
@@ -103,7 +105,7 @@ input,select,textarea{font:inherit;border:1px solid #cfd8d5;border-radius:10px;p
   <button data-v="hct" onclick="go('hct')"><b>🚚</b>新竹物流</button>
 </nav>
 
-<div class="sheet" id="sheet" onclick="if(event.target===this)closeSheet()"><div id="sheetBody"></div></div>
+<div class="sheet" id="sheet" onclick="if(event.target===this)closeSheet()"><div id="sheetWrap"><div class="sheetbar"><button onclick="closeSheet()">‹ 返回</button><button onclick="closeSheet()" aria-label="關閉">✕</button></div><div id="sheetBody"></div><button class="btn full" style="margin-top:16px" onclick="closeSheet()">‹ 返回</button></div></div>
 <div id="toast"></div>
 <div id="ptr">⬇ 往下拉重新整理</div>
 
@@ -904,7 +906,7 @@ function wooTrack(id, num) {
 
 /* ---------- 往下拉重新整理（加到主畫面後 iPhone 沒有內建的下拉重新整理） ---------- */
 // 有新版本：右上角 ⟳ 變成橘色「有更新」（每 5 分鐘、回到畫面時檢查一次）
-const BUILD = '202701021515';
+const BUILD = '202701021540';
 async function checkUpdate() {
   try {
     const t = await (await fetch(location.pathname + '?cu=' + Date.now(), {cache: 'no-store'})).text();
