@@ -205,7 +205,7 @@ function render() {
 }
 
 /* ---------- 送指令給出貨電腦 ---------- */
-const CMD_NAME = {run_now: '立即執行', reprint: '補印', inv: '庫存', woo_tracking: '官網運單號碼', woo_ship: '官網出貨', woo_invoice: '官網發票', hct_ship: '新竹出貨', hct_manual: '新竹託運單', hct_reprint: '補印新竹標籤', hct_void: '作廢新竹託運單'};
+const CMD_NAME = {run_now: '立即執行', reprint: '補印', inv: '庫存', woo_tracking: '官網運單號碼', woo_ship: '官網出貨', woo_invoice: '官網發票', hct_ship: '新竹出貨', woo_handover: '已交給新竹', hct_manual: '新竹託運單', hct_reprint: '補印新竹標籤', hct_void: '作廢新竹託運單'};
 async function send(cmd, args, label) {
   const {data, error} = await sb.from('mobile_cmds').insert({cmd, args}).select('id').single();
   if (error) { toast('送出失敗：' + error.message); return; }
@@ -300,7 +300,7 @@ function carrierCounts(r, pkChips) {
     else if (String(o.printed_at || '').startsWith(tday)) add(o.delivery, '拍賣', true, 1, o);
   }
   for (const o of (r.woo || []).concat(r.woo_done || [])) {
-    if (o.status !== 'completed') add(o.delivery, '官網', false, 1, o);
+    if (o.status !== 'completed') add(o.delivery, '官網', !!(o.ab_printed || o.hct_no), 1, o);
     else if (o.today) add(o.delivery, '官網', true, 1, o);
   }
   return Object.entries(m).sort((a, b) => b[1].n - a[1].n);
@@ -603,8 +603,8 @@ function todayPrinted(r) {        // 今天印過的單（三個平台）：時�
     L.push({plat: '蝦皮', pk: 'shopee', id: o.id, t: o.printed_at, who: o.name, num: o.id, amt: o.amount, del: o.delivery, items: String(o.items || '').split('、').filter(Boolean)});
   for (const o of r.yahoo || []) if (String(o.printed_at || '').startsWith(tday))
     L.push({plat: '拍賣', pk: 'yahoo', id: o.id, t: o.printed_at, who: o.name, num: o.id, amt: o.amount, del: o.delivery, items: String(o.items || '').split('、').filter(Boolean)});
-  for (const o of r.woo_done || []) if (o.today)
-    L.push({plat: '官網', pk: 'woo', id: o.id, t: String(o.date_completed || o.modified || o.date || '').replace('T', ' ').slice(0, 16), who: o.recipient, num: '#' + o.number, amt: o.total, del: o.delivery,
+  for (const o of (r.woo || []).concat(r.woo_done || [])) if (o.label_at ? String(o.label_at).startsWith(tday) : (o.today && o.status === 'completed'))
+    L.push({plat: '官網', pk: 'woo', id: o.id, t: o.label_at || String(o.date_completed || o.modified || o.date || '').replace('T', ' ').slice(0, 16), who: o.recipient, num: '#' + o.number, amt: o.total, del: o.delivery,
       items: (o.items || []).map(i => `${i.code ? i.code + '號 ' : ''}${i.name} ×${i.qty}`)});
   return L.sort((a, b) => String(b.t).localeCompare(String(a.t)));
 }
@@ -758,7 +758,7 @@ function rWoo() {
   const blocks = {
     coupons: couponCard(r),
     jetpack: jpCard(r).replace('<h2>網站流量（Jetpack）</h2>', `<h2>網站流量（Jetpack）${moveBtns('jetpack')}</h2>`),
-    pending: `<div class="card"><h2>處理中（${rows.length}）${moveBtns('pending')}</h2><div class="list">${rows.map(wooRow).join('') || '<div class="muted">沒有處理中的官網訂單</div>'}</div></div>`,
+    pending: `<div class="card"><h2>處理中（${rows.length}）${moveBtns('pending')}</h2>${wooWait(rows).length ? `<button class="btn pri full" style="margin:0 0 10px" onclick="wooHand()">✅ 已交給新竹（${wooWait(rows).length} 筆）</button>` : ''}<div class="list">${rows.map(wooRow).join('') || '<div class="muted">沒有處理中的官網訂單</div>'}</div></div>`,
     done: (() => {
       const cat = o => !o.tracking ? 'noship' : (o.delivered ? 'ok' : 'going');
       const n = k => done.filter(o => cat(o) === k).length, list = WDF === 'all' ? done : done.filter(o => cat(o) === WDF);
@@ -861,11 +861,18 @@ function hctRe(key, name, part) {
   if (confirm(`補印 ${name} 的${t}？`)) send('hct_reprint', {key, part: part || 'both'}, `補印新竹${t} ${name}`);
 }
 function hctShip(id, num) {
-  if (!confirm(`官網 #${num} 用新竹物流出貨？\n\n台灣出貨電腦會：建立新竹託運單（會計費）→ 印標籤 → 印明細 → 開立並印發票 → 運單號碼寫回網站（改成「已完成」，寄出貨通知和貨況查詢連結給客人）。`)) return;
+  if (!confirm(`官網 #${num} 用新竹物流出貨？\n\n台灣出貨電腦會：建立新竹託運單（會計費）→ 印標籤 → 網站標記「已印運單」→ 印明細 → 開立並印發票。\n\n訂單會維持「處理中」，還不會通知客人。包裹交給新竹後，再按「已交給新竹」。`)) return;
   send('hct_ship', {ids: [id]}, `官網 #${num} 新竹出貨`);
 }
+const wooWait = rows => (rows || []).filter(o => o.hct_no && o.status === 'processing');
+function wooHand(id) {                         // 包裹真的交給新竹了：寫單號＋改成已完成（不指定＝全部已印運單的）
+  const list = wooWait((D.recent || {}).woo).filter(o => !id || o.id === id);
+  if (!list.length) return toast('沒有等交給新竹的官網訂單');
+  if (!confirm(`這 ${list.length} 筆已經交給新竹了嗎？\n${list.map(o => `#${o.number} ${o.recipient}　${o.hct_no}`).join('\n')}\n\n會把運單號碼寫回網站、訂單改成「已完成」，並寄出貨通知給客人。`)) return;
+  send('woo_handover', {ids: list.map(o => o.id)}, `已交給新竹 ${list.length} 筆`);
+}
 function wooRow(o) {
-  const sh = o.ship || {};
+  const sh = o.ship || {}, wait = o.status === 'processing' && !o.tracking && (o.hct_no || o.ab_printed);
   return `<div><div class="row"><div class="grow"><b>#${esc(o.number)} ${esc(o.recipient)}</b>
       <div class="muted">${esc(o.date || '')}　${esc(o.delivery || '')}　NT$ ${esc(o.total || '')}</div></div></div>
     <div class="muted">${(o.items || []).map(i => `${esc(i.name)}${i.code ? ' <span class="code">' + esc(i.code) + '</span>' : ' <b class="low">沒有編號</b>'} ×${i.qty}`).join('、')}</div>
@@ -878,10 +885,11 @@ function wooRow(o) {
     </div>
     ${o.tracking ? `<a class="trackbtn" href="https://www.hct.com.tw/search/searchgoods_n.aspx" target="_blank" onclick="hctCopy('${esc(o.tracking)}')">🔍 查詢物流 <small>新竹 ${esc(o.tracking)}</small></a>` : ''}
     <div class="row" style="margin-top:8px">
-      ${o.completed ? `<button class="btn sm" onclick="wooInv(${o.id},'${esc(o.number)}',${o.invoice ? 'true' : 'false'})">${o.invoice ? '補印發票' : '開立／列印發票'}</button>`
+      ${wait ? `<span class="tag" style="background:#fff3e0;color:#b45309">🖨 運單已印，等交給新竹${o.hct_no ? '　' + esc(o.hct_no) : ''}</span>${o.hct_no ? `<button class="btn sm pri" onclick="wooHand(${o.id})">✅ 已交給新竹</button>` : ''}`
+        : o.completed ? `<button class="btn sm" onclick="wooInv(${o.id},'${esc(o.number)}',${o.invoice ? 'true' : 'false'})">${o.invoice ? '補印發票' : '開立／列印發票'}</button>`
         : `${o.tracking ? '' : `<button class="btn sm pri" onclick="hctShip(${o.id},'${esc(o.number)}')">🚚 新竹出貨</button>`}<button class="btn sm" onclick="wooShip(${o.id},'${esc(o.number)}')">出貨（明細＋發票＋完成）</button>`}
     </div>
-    ${o.tracking ? '' : `<div class="row" style="margin-top:8px"><input id="tk${o.id}" inputmode="numeric" placeholder="新竹運單號碼"><button class="btn sm pri" onclick="wooTrack(${o.id},'${esc(o.number)}')">儲存</button></div>`}
+    ${o.tracking || wait ? '' : `<div class="row" style="margin-top:8px"><input id="tk${o.id}" inputmode="numeric" placeholder="新竹運單號碼"><button class="btn sm pri" onclick="wooTrack(${o.id},'${esc(o.number)}')">儲存</button></div>`}
   </div>`;
 }
 function cp(t) {
@@ -906,7 +914,7 @@ function wooTrack(id, num) {
 
 /* ---------- 往下拉重新整理（加到主畫面後 iPhone 沒有內建的下拉重新整理） ---------- */
 // 有新版本：右上角 ⟳ 變成橘色「有更新」（每 5 分鐘、回到畫面時檢查一次）
-const BUILD = '202701021600';
+const BUILD = '202701021940';
 async function checkUpdate() {                 // 只抓一個很小的 version.txt，所以可以每分鐘查一次
   try {
     const t = (await (await fetch('version.txt?cu=' + Date.now(), {cache: 'no-store'})).text()).trim();
