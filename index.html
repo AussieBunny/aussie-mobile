@@ -906,15 +906,14 @@ function wooTrack(id, num) {
 
 /* ---------- 往下拉重新整理（加到主畫面後 iPhone 沒有內建的下拉重新整理） ---------- */
 // 有新版本：右上角 ⟳ 變成橘色「有更新」（每 5 分鐘、回到畫面時檢查一次）
-const BUILD = '202701021540';
-async function checkUpdate() {
+const BUILD = '202701021545';
+async function checkUpdate() {                 // 只抓一個很小的 version.txt，所以可以每分鐘查一次
   try {
-    const t = await (await fetch(location.pathname + '?cu=' + Date.now(), {cache: 'no-store'})).text();
-    const m = /const BUILD = '(\d+)'/.exec(t);
-    if (m && m[1] !== BUILD) { const b = $('reloadBtn'); b.textContent = '⟳ 有更新'; b.style.background = '#ee4d2d'; b.style.borderColor = '#ee4d2d'; b.style.fontWeight = '800'; }
+    const t = (await (await fetch('version.txt?cu=' + Date.now(), {cache: 'no-store'})).text()).trim();
+    if (/^\d{12}$/.test(t) && t !== BUILD) { const b = $('reloadBtn'); b.textContent = '⟳ 有更新'; b.style.background = '#ee4d2d'; b.style.borderColor = '#ee4d2d'; b.style.fontWeight = '800'; }
   } catch (e) {}
 }
-setInterval(checkUpdate, 300000); setTimeout(checkUpdate, 15000);
+setInterval(checkUpdate, 60000); setTimeout(checkUpdate, 8000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
 function hardReload() {
   try { sessionStorage.setItem('ab_view', JSON.stringify({v: VIEW, p: PTAB, a: PALL, l: LOGTAB, q: INVQ, y: window.scrollY})); } catch (e) {}
