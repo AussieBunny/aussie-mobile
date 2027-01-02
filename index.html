@@ -431,8 +431,9 @@ function rInv() {
   const low = D.items.filter(it => lvl(it) === 'warn' && !hidS.has(String(it.code))).length;
   $('v-inv').innerHTML = `
   <div class="card">
-    <input id="invq" placeholder="搜尋編號或名稱" value="${esc(INVQ)}" oninput="INVQ=this.value;rInvList()">
-    <p class="muted" style="margin:8px 0 0">共 ${D.items.length} 項${low ? `，<b class="warn">${low} 項低於安全庫存</b>` : ''}。點商品可以盤點、入庫、出庫。</p>
+    <div style="display:flex;gap:8px"><input id="invq" style="flex:1;min-width:0" placeholder="搜尋編號、名稱或條碼" value="${esc(INVQ)}" oninput="INVQ=this.value;rInvList()">
+      <button class="btn pri" style="flex:0 0 auto;white-space:nowrap" onclick="scanOpen()">📷 掃條碼</button></div>
+    <p class="muted" style="margin:8px 0 0">共 ${D.items.length} 項${low ? `，<b class="warn">${low} 項低於安全庫存</b>` : ''}。點商品或掃條碼可以盤點、入庫、出庫。</p>
   </div>
   <div class="card list" id="invlist"></div>`;
   rInvList();
@@ -442,10 +443,10 @@ function rInvList() {
   const q = INVQ.trim().toLowerCase();
   const hid = new Set(((D.recent || {}).inv_hidden) || []);
   const nh = D.items.filter(it => hid.has(String(it.code))).length;
-  const rows = D.items.filter(it => (INVHID ? hid.has(String(it.code)) : !hid.has(String(it.code))) && (!q || (it.code + ' ' + (it.name || '')).toLowerCase().includes(q)));
+  const rows = D.items.filter(it => (INVHID ? hid.has(String(it.code)) : !hid.has(String(it.code))) && (!q || (it.code + ' ' + (it.name || '') + ' ' + bcOf(it.code).join(' ')).toLowerCase().includes(q)));
   $('invlist').innerHTML = (rows.map(it => `<div class="row" onclick="invSheet('${esc(it.code)}')">
     <span class="code">${esc(it.code)}號</span><div class="grow">${esc(it.name || '')}
-    <div class="muted">${it.safety ? '安全庫存 ' + it.safety : ''}${it.ordered ? '　已訂貨 ' + it.ordered : ''}${it.expiry ? '　到期 ' + esc(it.expiry) : ''}</div></div>
+    <div class="muted">${it.safety ? '安全庫存 ' + it.safety : ''}${it.ordered ? '　已訂貨 ' + it.ordered : ''}${it.expiry ? '　到期 ' + esc(it.expiry) : ''}${bcOf(it.code).length ? '　▮▯▮ ' + esc(bcOf(it.code)[0]) : ''}</div></div>
     <div class="qty ${lvl(it)}">${it.qty ?? 0}</div></div>`).join('') || '<div class="muted">沒有符合的商品</div>')
     + (nh ? `<div class="row" style="justify-content:center"><button class="btn sm" onclick="INVHID=!INVHID;rInvList()">${INVHID ? '← 回到販售中的商品' : `看已隱藏（暫停販售）的商品 ${nh} 項`}</button></div>` : '');
 }
@@ -458,6 +459,11 @@ async function invSheet(code) {
     <p><input id="iqty" type="number" inputmode="numeric" min="0" placeholder="數量"></p>
     <p><input id="inote" placeholder="備註（可不填）"></p>
     <button class="btn pri full" onclick="invSend('${esc(it.code)}')">送出給出貨電腦</button>
+    <h2 style="font-size:15px;margin:16px 0 6px">商品條碼</h2>
+    <div>${bcOf(it.code).map(b => `<span style="display:inline-flex;align-items:center;gap:6px;background:#eef3f1;border-radius:8px;padding:5px 10px;margin:0 6px 6px 0;font-family:monospace">${esc(b)}
+      <a href="#" style="color:#c0392b;text-decoration:none;font-weight:800" onclick="bcDel('${esc(it.code)}','${esc(b)}');return false">✕</a></span>`).join('') || '<span class="muted">還沒有登記條碼</span>'}</div>
+    <div style="display:flex;gap:8px;margin-top:4px"><button class="btn" style="flex:1" onclick="scanOpen('${esc(it.code)}')">📷 掃描加入條碼</button>
+      <button class="btn" style="flex:1" onclick="const v=prompt('輸入 ${esc(it.code)}號 的條碼號碼');if(v)bcAdd('${esc(it.code)}',v)">⌨ 手動輸入</button></div>
     <h2 style="font-size:15px;margin:16px 0 6px">最近異動</h2><div id="imoves" class="muted">讀取中…</div>`;
   $('sheet').classList.add('show');
   const {data} = await sb.from('inv_moves').select('time,delta,after,kind,platform,order_id,note').eq('code', it.code).order('id', {ascending: false}).limit(15);
@@ -473,6 +479,79 @@ function invSend(code) {
   closeSheet(); send('inv', {code, mode, qty, note: $('inote').value.trim()}, `${code}號 ${word} ${qty}`);
 }
 function closeSheet() { $('sheet').classList.remove('show'); }
+
+/* ---------- 商品條碼：掃條碼找商品、登記條碼 ---------- */
+const bcNorm = v => String(v || '').replace(/\s/g, '').toUpperCase();
+function bcOf(code) { return (((D.recent || {}).barcodes) || {})[String(code)] || []; }
+function bcFind(bc) { const b = bcNorm(bc), m = ((D.recent || {}).barcodes) || {}; return Object.keys(m).find(k => (m[k] || []).includes(b)) || ''; }
+function bcLocal(code, bc, del) {               // 先改手機上的畫面，出貨電腦回報後會再更新一次
+  const r = D.recent || (D.recent = {}), m = r.barcodes || (r.barcodes = {}), b = bcNorm(bc);
+  Object.keys(m).forEach(k => m[k] = (m[k] || []).filter(x => x !== b));
+  if (!del) (m[String(code)] = m[String(code)] || []).push(b);
+}
+function bcAdd(code, bc) {
+  const b = bcNorm(bc); if (b.length < 4) return toast('條碼太短');
+  const old = bcFind(b);
+  if (old && String(old) !== String(code) && !confirm(`這個條碼現在登記在 ${old}號，要改成 ${code}號 嗎？`)) return;
+  bcLocal(code, b); send('inv', {mode: 'barcode', code: String(code), barcode: b, op: 'add'}, `${code}號 登記條碼 ${b}`);
+  if ($('sheet').classList.contains('show')) invSheet(code); rInvList();
+}
+function bcDel(code, bc) {
+  if (!confirm(`刪除 ${code}號 的條碼 ${bc}？`)) return;
+  bcLocal(code, bc, true); send('inv', {mode: 'barcode', code: String(code), barcode: bc, op: 'del'}, `${code}號 刪除條碼 ${bc}`);
+  invSheet(code); rInvList();
+}
+let SCAN = null, SCANFOR = '';
+function scanLib() {
+  return window.Html5Qrcode ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js'; s.onload = ok; s.onerror = () => no(new Error('掃描程式下載失敗，請檢查網路')); document.head.appendChild(s); });
+}
+async function scanOpen(forCode) {
+  SCANFOR = forCode ? String(forCode) : '';
+  let o = $('scanov');
+  if (!o) { o = document.createElement('div'); o.id = 'scanov';
+    o.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#000;display:flex;flex-direction:column;color:#fff';
+    o.innerHTML = '<div style="padding:calc(env(safe-area-inset-top) + 14px) 16px 10px;font-size:17px;font-weight:700" id="scantitle"></div><div id="scanbox" style="flex:1;min-height:0"></div>' +
+      '<div style="padding:12px 16px calc(env(safe-area-inset-bottom) + 16px)"><div id="scanmsg" style="min-height:22px;margin-bottom:10px;font-size:14px;opacity:.85">把條碼放在框框裡</div>' +
+      '<button class="btn full" style="font-size:17px;padding:14px" onclick="scanClose()">關閉</button></div>';
+    document.body.appendChild(o); }
+  o.style.display = 'flex';
+  $('scantitle').textContent = SCANFOR ? `掃描 ${SCANFOR}號 的商品條碼` : '掃商品條碼找商品';
+  try {
+    await scanLib();
+    SCAN = new Html5Qrcode('scanbox');
+    await SCAN.start({facingMode: 'environment'}, {fps: 10, qrbox: (w, h) => ({width: Math.round(Math.min(w, 420) * 0.86), height: Math.round(Math.min(h, 300) * 0.5)})}, scanHit, () => {});
+  } catch (e) { $('scanmsg').textContent = '⚠ 相機打不開：' + (e && e.message || e) + '（請允許使用相機，或用手動輸入）'; }
+}
+async function scanClose() {
+  const s = SCAN; SCAN = null;
+  try { if (s) { await s.stop(); s.clear(); } } catch (e) {}
+  const o = $('scanov'); if (o) o.style.display = 'none';
+}
+let SCANLAST = 0;
+async function scanHit(text) {
+  if (Date.now() - SCANLAST < 1500) return; SCANLAST = Date.now();
+  const b = bcNorm(text); if (b.length < 4) return;
+  try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
+  const forCode = SCANFOR;
+  await scanClose();
+  if (forCode) return bcAdd(forCode, b);
+  const code = bcFind(b);
+  if (code && D.items.find(x => String(x.code) === String(code))) { go('inv'); return invSheet(code); }
+  bcPick(b);
+}
+function bcPick(b, q) {                          // 沒登記過的條碼：選一個商品登記
+  const fresh = q === undefined;
+  q = (q || '').trim().toLowerCase();
+  const rows = D.items.filter(it => !q || (it.code + ' ' + (it.name || '')).toLowerCase().includes(q)).slice(0, 60);
+  if (fresh || !$('bcpq')) {
+    $('sheetBody').innerHTML = `<h2 style="margin:0 0 4px">條碼 ${esc(b)} 還沒登記</h2>
+      <p class="muted" style="margin:0 0 10px">選這個條碼是哪一個商品，之後掃到就會直接打開它。</p>
+      <input id="bcpq" placeholder="搜尋編號或名稱" oninput="bcPick('${esc(b)}', this.value)"><div class="list" id="bcplist" style="margin-top:8px"></div>`;
+    $('sheet').classList.add('show');
+  }
+  $('bcplist').innerHTML = rows.map(it => `<div class="row" onclick="bcAdd('${esc(it.code)}','${esc(b)}');invSheet('${esc(it.code)}')"><span class="code">${esc(it.code)}號</span><div class="grow">${esc(it.name || '')}</div><div class="qty">${it.qty ?? 0}</div></div>`).join('') || '<div class="muted">沒有符合的商品</div>';
+}
 
 /* ---------- 揀貨總表（今天要撿的商品，含蝦皮還沒安排出貨的） ---------- */
 let PICKF = 'all';
@@ -825,7 +904,7 @@ function wooTrack(id, num) {
 
 /* ---------- 往下拉重新整理（加到主畫面後 iPhone 沒有內建的下拉重新整理） ---------- */
 // 有新版本：右上角 ⟳ 變成橘色「有更新」（每 5 分鐘、回到畫面時檢查一次）
-const BUILD = '202701020945';
+const BUILD = '202701021515';
 async function checkUpdate() {
   try {
     const t = await (await fetch(location.pathname + '?cu=' + Date.now(), {cache: 'no-store'})).text();
